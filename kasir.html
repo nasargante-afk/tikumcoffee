@@ -4,92 +4,207 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kasir Operasional — Titik Kumpul Coffee</title>
+  <link rel="icon" href="icon-192.png" />
   <style>
-    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b45309; }
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b87a14; --danger:#a6332c; --soft:#fcfbf8; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-    header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
-    main { max-width:1160px; margin:18px auto; padding:0 16px 40px; }
-    .grid { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; }
-    @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
-    .lock { max-width:340px; margin:48px auto; text-align:center; }
-    input, select, button { padding:8px 10px; border-radius:8px; font-size:14px; }
-    input, select { border:1px solid var(--line); background:#fff; width:100%; margin-bottom:8px; }
-    button { border:0; font-weight:600; cursor:pointer; }
-    .btn-primary { background:var(--accent); color:#fff; }
-    .btn-ghost { background:var(--bg); border:1px solid var(--line); }
-    .btn-warn { background:#fef3c7; color:var(--warn); }
-    .order { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
-    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
-    .muted { color:var(--muted); font-size:12px; }
+    header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    .brand { font-weight:700; font-size:17px; }
+    .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .nav button, .link-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; }
+    .nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    main { max-width:1120px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    h2 { margin:0 0 12px; font-size:18px; }
+    h3 { margin:0 0 10px; font-size:15px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
+    input, select { border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; background:#fff; flex:1; min-width:140px; }
+    button.primary { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:600; }
+    button.warn { background:var(--warn); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.danger { background:var(--danger); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:top; }
+    .muted { color:var(--muted); font-size:13px; }
+    .auth-box { max-width:360px; margin:60px auto; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+    .grid-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    .kpi { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--soft); }
+    .kpi .label { font-size:12px; color:var(--muted); }
+    .kpi .val { font-size:19px; font-weight:700; margin-top:4px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef3f0; color:var(--accent); font-weight:600; }
+    .badge.debt { background:#fdf3e2; color:var(--warn); }
+    .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+    pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
 <body>
-  <header>
-    <strong>Titik Kumpul — Kasir Operasional</strong>
-    <a href="order.html" class="muted">Buka Halaman Pelanggan</a>
-  </header>
-
-  <main>
-    <div id="lock-box" class="card lock">
-      <h2 style="margin:0 0 8px;">PIN Kasir</h2>
-      <input id="pin-input" type="password" placeholder="Masukkan PIN Kasir" />
-      <button class="btn-primary" id="btn-unlock" style="width:100%;">Masuk</button>
-      <p class="muted" id="pin-msg"></p>
+  <div id="authGate" class="card auth-box">
+    <h2>PIN Kasir</h2>
+    <p class="muted">Masukkan PIN operasional untuk membuka kasir.</p>
+    <div class="row">
+      <input id="pinInput" type="password" placeholder="PIN Kasir" autocomplete="off" />
+      <button id="pinBtn" class="primary">Masuk</button>
     </div>
+    <div id="pinMsg" class="muted"></div>
+  </div>
 
-    <div id="app" class="grid" style="display:none;">
-      <div>
-        <div class="card">
-          <h2 style="margin:0 0 12px;">Antrean Pesanan (Real-Time)</h2>
-          <div id="orders-list"></div>
-        </div>
-        <div class="card">
-          <h3 style="margin:0 0 10px;">Daftar Piutang (Belum Lunas)</h3>
-          <div id="debts-list"></div>
-        </div>
+  <div id="app" style="display:none;">
+    <header>
+      <div class="brand">Titik Kumpul — Kasir Operasional</div>
+      <div class="nav">
+        <button data-tab="pos" class="active">Pesanan & Manual</button>
+        <button data-tab="attendance">Absen</button>
+        <button data-tab="report">Laporan</button>
+        <button data-tab="expenses">Daftar Pengeluaran</button>
+        <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
+        <a class="link-btn" href="owner.html">Owner</a>
       </div>
+    </header>
 
-      <div>
-        <div class="card">
-          <h3 style="margin:0 0 10px;">POS Langsung</h3>
-          <select id="pos-menu"></select>
-          <button class="btn-primary" id="btn-pos-add" style="width:100%;margin-bottom:8px;">+ Tambah Item</button>
-          <input id="pos-table" placeholder="Meja / Takeaway" />
-          <div id="pos-cart"></div>
-          <div class="row" style="margin:10px 0;"><strong>Total</strong><strong id="pos-total">Rp 0</strong></div>
-          <select id="pos-method">
-            <option value="Cash">Cash</option>
-            <option value="QRIS">QRIS</option>
-            <option value="Transfer">Transfer</option>
-          </select>
-          <div class="row">
-            <button class="btn-primary" id="btn-pos-pay" style="flex:1;">Bayar Lunas</button>
-            <button class="btn-warn" id="btn-pos-debt" style="flex:1;">Catat Piutang</button>
+    <main>
+      <section id="tab-pos" class="tab-panel">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <h2>Antrean Pesanan (Real-Time)</h2>
+              <div id="queueList" class="muted">Memuat antrean...</div>
+            </div>
+            <div class="card">
+              <h2>Daftar Piutang (Belum Lunas)</h2>
+              <div id="debtList" class="muted">Memuat piutang...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Input Pesanan Manual (POS)</h2>
+            <div class="row">
+              <select id="posMenuSelect"></select>
+              <input id="posQty" type="number" min="1" value="1" style="max-width:90px;" />
+              <button id="posAddBtn" class="primary">+ Tambah</button>
+            </div>
+            <div id="posCart" class="muted">Belum ada item.</div>
+            <div class="row" style="margin-top:10px;">
+              <input id="posTable" placeholder="Meja / Takeaway (cth: 01, Bar)" />
+              <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
+            </div>
+            <div class="row">
+              <input id="posNote" placeholder="Catatan (cth: less sugar, es dikit)" />
+              <select id="posMethod" style="max-width:150px;">
+                <option value="Cash">Cash</option>
+                <option value="QRIS">QRIS</option>
+                <option value="Transfer">Transfer</option>
+              </select>
+            </div>
+            <div class="row" style="justify-content:space-between;">
+              <strong>Total: <span id="posTotal">Rp 0</span></strong>
+              <div class="row" style="margin:0;">
+                <button id="posPayBtn" class="primary">Bayar Lunas</button>
+                <button id="posDebtBtn" class="warn">Catat Piutang</button>
+              </div>
+            </div>
+            <div id="posMsg" class="muted" style="margin-top:6px;"></div>
           </div>
         </div>
+      </section>
 
+      <section id="tab-attendance" class="tab-panel" style="display:none;">
         <div class="card">
-          <h3 style="margin:0 0 8px;">Tutup Kas / Rekap Shift</h3>
-          <div class="row"><span>Lunas Hari Ini</span><strong id="shift-paid">Rp 0</strong></div>
-          <div class="row"><span>Piutang Aktif</span><strong id="shift-debt">Rp 0</strong></div>
-          <button class="btn-ghost" id="btn-lock" style="width:100%;margin-top:10px;">Kunci Layar Kasir</button>
+          <h2>Absen Kasir / Barista</h2>
+          <div class="row">
+            <input id="attName" placeholder="Nama staf" />
+            <select id="attType" style="max-width:160px;">
+              <option value="in">Masuk Shift</option>
+              <option value="out">Pulang Shift</option>
+            </select>
+            <input id="attNote" placeholder="Catatan (opsional)" />
+            <button id="attSubmitBtn" class="primary">Catat Absen</button>
+          </div>
+          <div id="attMsg" class="muted"></div>
         </div>
-      </div>
-    </div>
-  </main>
+        <div class="card">
+          <h3>Riwayat Absen Terbaru</h3>
+          <table>
+            <thead><tr><th>Waktu</th><th>Nama</th><th>Jenis</th><th>Catatan</th></tr></thead>
+            <tbody id="attBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-report" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2 style="margin:0;">Laporan Harian</h2>
+            <div class="row" style="margin:0;">
+              <input id="reportDate" type="date" />
+              <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
+            </div>
+          </div>
+          <div class="grid-kpi" style="margin:12px 0;">
+            <div class="kpi"><div class="label">Omset Lunas</div><div id="repOmset" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Piutang Baru</div><div id="repDebt" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pengeluaran</div><div id="repExp" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Kas Bersih (Omset - Exp)</div><div id="repNet" class="val">Rp 0</div></div>
+          </div>
+          <pre id="reportText" class="report-box"></pre>
+        </div>
+      </section>
+
+      <section id="tab-expenses" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Daftar Pengeluaran</h2>
+          <div class="row">
+            <input id="expTitle" placeholder="Keperluan (cth: Es batu, Gas, Susu)" />
+            <input id="expCategory" placeholder="Kategori (cth: Operasional)" />
+            <input id="expAmount" type="number" min="0" placeholder="Nominal (Rp)" />
+            <select id="expMethod" style="max-width:140px;">
+              <option value="Cash">Cash</option>
+              <option value="QRIS">QRIS</option>
+              <option value="Transfer">Transfer</option>
+            </select>
+            <button id="expSaveBtn" class="primary">Simpan</button>
+          </div>
+          <table>
+            <thead><tr><th>Tanggal</th><th>Keperluan</th><th>Kategori</th><th>Metode</th><th>Nominal</th><th>Aksi</th></tr></thead>
+            <tbody id="expBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
     import {
-      collection, doc, getDoc, onSnapshot, updateDoc, addDoc, serverTimestamp, query, orderBy
+      collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    let menu = [];
-    let posCart = [];
-    let orders = [];
+    const $ = (id) => document.getElementById(id);
     let cashierPin = "1234";
+    let menuItems = [];
+    let orders = [];
+    let expenses = [];
+    let attendance = [];
+    let posCart = [];
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    $("reportDate").value = todayStr();
+
+    function toDateStr(ts) {
+      if (!ts) return todayStr();
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function toTimeStr(ts) {
+      if (!ts) return "-";
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      return d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+    }
 
     async function loadPin() {
       const snap = await getDoc(doc(db, "settings", "pins"));
@@ -97,116 +212,220 @@
     }
     loadPin();
 
-    document.getElementById("btn-unlock").onclick = () => {
-      if (document.getElementById("pin-input").value === cashierPin) {
-        document.getElementById("lock-box").style.display = "none";
-        document.getElementById("app").style.display = "grid";
+    $("pinBtn").addEventListener("click", async () => {
+      await loadPin();
+      if ($("pinInput").value.trim() === cashierPin) {
+        $("authGate").style.display = "none";
+        $("app").style.display = "block";
         startListeners();
       } else {
-        document.getElementById("pin-msg").textContent = "PIN salah.";
+        $("pinMsg").textContent = "PIN Kasir salah.";
       }
-    };
-    document.getElementById("btn-lock").onclick = () => location.reload();
+    });
+
+    document.querySelectorAll(".nav button[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        $("tab-" + btn.dataset.tab).style.display = "block";
+        if (btn.dataset.tab === "report") renderReport();
+      });
+    });
+
+    function renderPosCart() {
+      const box = $("posCart");
+      if (!posCart.length) {
+        box.innerHTML = '<div class="muted">Belum ada item.</div>';
+        $("posTotal").textContent = fmtRp(0);
+        return;
+      }
+      let total = 0;
+      box.innerHTML = "";
+      posCart.forEach((it, i) => {
+        const sub = Number(it.price || 0) * Number(it.qty || 1);
+        total += sub;
+        const row = document.createElement("div");
+        row.className = "cart-item";
+        row.innerHTML = `<span>${it.name} x${it.qty} (${fmtRp(sub)})</span><button class="ghost" data-rm="${i}">x</button>`;
+        box.appendChild(row);
+      });
+      box.querySelectorAll("[data-rm]").forEach((b) => {
+        b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); });
+      });
+      $("posTotal").textContent = fmtRp(total);
+    }
+
+    $("posAddBtn").addEventListener("click", () => {
+      const m = menuItems.find((x) => x.id === $("posMenuSelect").value);
+      const qty = Math.max(1, Number($("posQty").value || 1));
+      if (!m) return;
+      const existing = posCart.find((x) => x.id === m.id);
+      if (existing) existing.qty += qty;
+      else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty, recipe: m.recipe || [] });
+      $("posQty").value = 1;
+      renderPosCart();
+    });
+
+    async function deductRecipeStock(items) {
+      for (const it of items || []) {
+        if (!Array.isArray(it.recipe) || !it.recipe.length) continue;
+        const qtyOrder = Number(it.qty || 1);
+        for (const r of it.recipe) {
+          if (!r.id || !r.qty) continue;
+          const used = Number(r.qty) * qtyOrder;
+          try { await updateDoc(doc(db, "ingredients", r.id), { stock: increment(-used) }); } catch (_) {}
+        }
+      }
+    }
+
+    async function submitPosOrder(status) {
+      if (!posCart.length) { $("posMsg").textContent = "Keranjang masih kosong."; return; }
+      const total = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
+      const payload = {
+        table: $("posTable").value.trim() || "Takeaway",
+        customerName: $("posCustomer").value.trim() || "-",
+        note: $("posNote").value.trim(),
+        items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
+        total, hppTotal, status,
+        paymentMethod: $("posMethod").value,
+        source: "kasir",
+        createdAt: serverTimestamp(),
+        settledAt: status === "paid" ? serverTimestamp() : null
+      };
+      await addDoc(collection(db, "orders"), payload);
+      if (status === "paid") await deductRecipeStock(posCart);
+      posCart = [];
+      $("posTable").value = $("posCustomer").value = $("posNote").value = "";
+      renderPosCart();
+      $("posMsg").textContent = status === "paid" ? "Pesanan lunas tersimpan." : "Piutang tercatat.";
+    }
+
+    $("posPayBtn").addEventListener("click", () => submitPosOrder("paid"));
+    $("posDebtBtn").addEventListener("click", () => submitPosOrder("debt"));
+
+    function renderOrders() {
+      const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const queue = sorted.filter((o) => o.status === "pending");
+      const debts = sorted.filter((o) => o.status === "debt");
+
+      $("queueList").innerHTML = queue.length ? queue.map((o) => `
+        <div class="card" style="padding:10px; margin-bottom:8px;">
+          <div><strong>Meja ${o.table || "-"}</strong> • ${o.customerName || "-"} <span class="badge">Antrean</span></div>
+          <div class="muted">${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ")}${o.note ? " • Catatan: " + o.note : ""}</div>
+          <div class="row" style="margin:8px 0 0; justify-content:space-between;">
+            <strong>${fmtRp(o.total || 0)}</strong>
+            <div class="row" style="margin:0;">
+              <button class="primary" data-pay="${o.id}">Bayar Lunas</button>
+              <button class="warn" data-debt="${o.id}">Piutang</button>
+            </div>
+          </div>
+        </div>`).join("") : "Tidak ada antrean.";
+
+      $("debtList").innerHTML = debts.length ? debts.map((o) => `
+        <div class="card" style="padding:10px; margin-bottom:8px;">
+          <div><strong>Meja ${o.table || "-"}</strong> • ${o.customerName || "-"} <span class="badge debt">Piutang</span></div>
+          <div class="muted">${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ")}</div>
+          <div class="row" style="margin:8px 0 0; justify-content:space-between;">
+            <strong>${fmtRp(o.total || 0)}</strong>
+            <button class="primary" data-settle="${o.id}">Lunasi</button>
+          </div>
+        </div>`).join("") : "Tidak ada piutang aktif.";
+
+      const payOrder = async (id, deduct) => {
+        const ord = orders.find((x) => x.id === id);
+        await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+        if (deduct && ord) await deductRecipeStock(ord.items);
+      };
+      document.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.pay, true)));
+      document.querySelectorAll("[data-settle]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.settle, false)));
+      document.querySelectorAll("[data-debt]").forEach((b) => b.addEventListener("click", () => updateDoc(doc(db, "orders", b.dataset.debt), { status: "debt" })));
+    }
+
+    function renderAttendance() {
+      const sorted = [...attendance].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 30);
+      $("attBody").innerHTML = sorted.map((a) => `
+        <tr><td>${toTimeStr(a.createdAt)}</td><td>${a.staffName || "-"}</td><td>${a.type === "out" ? "Pulang" : "Masuk"}</td><td>${a.note || "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada absen.</td></tr>';
+    }
+
+    function renderExpenses() {
+      const sorted = [...expenses].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      $("expBody").innerHTML = sorted.map((e) => `
+        <tr>
+          <td>${toDateStr(e.createdAt)}</td><td>${e.title}</td><td>${e.category || "-"}</td><td>${e.paymentMethod || "Cash"}</td>
+          <td>${fmtRp(e.amount || 0)}</td>
+          <td><button class="danger" data-del-exp="${e.id}">Hapus</button></td>
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">Belum ada pengeluaran.</td></tr>';
+      document.querySelectorAll("[data-del-exp]").forEach((b) => b.addEventListener("click", () => deleteDoc(doc(db, "expenses", b.dataset.delExp))));
+    }
+
+    function renderReport() {
+      const target = $("reportDate").value || todayStr();
+      const dayPaid = orders.filter((o) => o.status === "paid" && toDateStr(o.settledAt || o.createdAt) === target);
+      const dayDebt = orders.filter((o) => o.status === "debt" && toDateStr(o.createdAt) === target);
+      const dayExp = expenses.filter((e) => toDateStr(e.createdAt) === target);
+
+      const omset = dayPaid.reduce((s, o) => s + Number(o.total || 0), 0);
+      const debt = dayDebt.reduce((s, o) => s + Number(o.total || 0), 0);
+      const exp = dayExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const net = omset - exp;
+
+      $("repOmset").textContent = fmtRp(omset);
+      $("repDebt").textContent = fmtRp(debt);
+      $("repExp").textContent = fmtRp(exp);
+      $("repNet").textContent = fmtRp(net);
+
+      const byMethod = {};
+      for (const o of dayPaid) {
+        const k = o.paymentMethod || "Cash";
+        byMethod[k] = (byMethod[k] || 0) + Number(o.total || 0);
+      }
+      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("\n") || "- Tidak ada";
+
+      $("reportText").textContent =
+`LAPORAN TITIK KUMPUL COFFEE (${target})
+Transaksi Lunas: ${dayPaid.length} | Omset: ${fmtRp(omset)}
+Rincian Metode:
+${methodLines}
+Piutang Baru: ${fmtRp(debt)}
+Pengeluaran: ${fmtRp(exp)}
+Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
+    }
+
+    $("reportDate").addEventListener("change", renderReport);
+    $("copyReportBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("reportText").textContent);
+      alert("Rekap laporan disalin.");
+    });
+
+    $("attSubmitBtn").addEventListener("click", async () => {
+      const staffName = $("attName").value.trim();
+      if (!staffName) return;
+      await addDoc(collection(db, "attendance"), { staffName, type: $("attType").value, note: $("attNote").value.trim(), createdAt: serverTimestamp() });
+      $("attName").value = $("attNote").value = "";
+      $("attMsg").textContent = "Absen tercatat.";
+    });
+
+    $("expSaveBtn").addEventListener("click", async () => {
+      const title = $("expTitle").value.trim();
+      const amount = Number($("expAmount").value || 0);
+      if (!title || amount <= 0) return;
+      await addDoc(collection(db, "expenses"), {
+        title, category: $("expCategory").value.trim() || "Operasional", amount, paymentMethod: $("expMethod").value, createdAt: serverTimestamp()
+      });
+      $("expTitle").value = $("expCategory").value = $("expAmount").value = "";
+    });
 
     function startListeners() {
       onSnapshot(collection(db, "menu"), (snap) => {
-        menu = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        document.getElementById("pos-menu").innerHTML = menu
-          .map(m => `<option value="${m.id}">${m.name} (${fmtRp(m.price)})</option>`).join("");
+        menuItems = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.active !== false);
+        $("posMenuSelect").innerHTML = menuItems.map((m) => `<option value="${m.id}">${m.name} (${fmtRp(m.price || 0)})</option>`).join("");
       });
-
-      onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), (snap) => {
-        orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderOrders();
-      });
+      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderReport(); });
+      onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReport(); });
+      onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
     }
-
-    function renderOrders() {
-      const pending = orders.filter(o => o.status === "pending");
-      const debts = orders.filter(o => o.status === "debt");
-      const paid = orders.filter(o => o.status === "paid");
-
-      document.getElementById("orders-list").innerHTML = pending.length ? pending.map(o => `
-        <div class="order">
-          <div class="row"><strong>Meja ${o.table} • ${o.customerName}</strong><span class="muted">${o.temp || ""}</span></div>
-          <div class="muted" style="margin:4px 0;">${(o.items || []).map(i => `${i.name} x${i.qty}`).join(", ")}</div>
-          ${o.note ? `<div class="muted">Catatan: ${o.note}</div>` : ""}
-          <div class="row" style="margin-top:8px;">
-            <strong>${fmtRp(o.total)}</strong>
-            <div style="display:flex;gap:6px;">
-              <button class="btn-primary" data-act="paid:${o.id}:Cash">Cash</button>
-              <button class="btn-ghost" data-act="paid:${o.id}:QRIS">QRIS</button>
-              <button class="btn-warn" data-act="debt:${o.id}:Piutang">Piutang</button>
-              <button class="btn-ghost" data-act="cancelled:${o.id}:-">Batal</button>
-            </div>
-          </div>
-        </div>
-      `).join("") : `<p class="muted">Tidak ada antrean.</p>`;
-
-      document.getElementById("debts-list").innerHTML = debts.length ? debts.map(o => `
-        <div class="order">
-          <div class="row">
-            <div><strong>${o.customerName}</strong> <span class="muted">(Meja ${o.table})</span></div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <strong>${fmtRp(o.total)}</strong>
-              <button class="btn-primary" data-act="paid:${o.id}:Cash">Lunasi</button>
-            </div>
-          </div>
-        </div>
-      `).join("") : `<p class="muted">Tidak ada piutang aktif.</p>`;
-
-      document.querySelectorAll("[data-act]").forEach(btn => {
-        btn.onclick = async () => {
-          const [status, id, method] = btn.dataset.act.split(":");
-          await updateDoc(doc(db, "orders", id), {
-            status,
-            paymentMethod: method,
-            settledAt: serverTimestamp()
-          });
-        };
-      });
-
-      document.getElementById("shift-paid").textContent = fmtRp(paid.reduce((s, o) => s + (o.total || 0), 0));
-      document.getElementById("shift-debt").textContent = fmtRp(debts.reduce((s, o) => s + (o.total || 0), 0));
-    }
-
-    document.getElementById("btn-pos-add").onclick = () => {
-      const m = menu.find(x => x.id === document.getElementById("pos-menu").value);
-      if (!m) return;
-      const found = posCart.find(x => x.id === m.id);
-      if (found) found.qty += 1;
-      else posCart.push({ id: m.id, name: m.name, price: m.price, hpp: m.hpp || 0, qty: 1 });
-      renderPosCart();
-    };
-
-    function renderPosCart() {
-      document.getElementById("pos-cart").innerHTML = posCart.map(c =>
-        `<div class="row"><span>${c.name} x${c.qty}</span><span>${fmtRp(c.price * c.qty)}</span></div>`
-      ).join("") || `<p class="muted">Kosong</p>`;
-      document.getElementById("pos-total").textContent = fmtRp(posCart.reduce((s, c) => s + c.price * c.qty, 0));
-    }
-
-    async function savePos(status) {
-      if (!posCart.length) return alert("Belum ada item.");
-      const total = posCart.reduce((s, c) => s + c.price * c.qty, 0);
-      const hppTotal = posCart.reduce((s, c) => s + (c.hpp || 0) * c.qty, 0);
-      await addDoc(collection(db, "orders"), {
-        table: document.getElementById("pos-table").value.trim() || "Walk-in",
-        customerName: "Kasir",
-        items: posCart,
-        total,
-        hppTotal,
-        status,
-        paymentMethod: status === "paid" ? document.getElementById("pos-method").value : "Piutang",
-        createdAt: serverTimestamp(),
-        settledAt: status === "paid" ? serverTimestamp() : null
-      });
-      posCart = [];
-      renderPosCart();
-    }
-
-    document.getElementById("btn-pos-pay").onclick = () => savePos("paid");
-    document.getElementById("btn-pos-debt").onclick = () => savePos("debt");
   </script>
 </body>
 </html>
