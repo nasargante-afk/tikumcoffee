@@ -97,15 +97,12 @@
       <div class="brand">Titik Kumpul — Kasir Operasional</div>
       <div class="nav">
         <button id="openOrderModalBtn" type="button" class="primary" style="padding:7px 12px; font-size:13px;">Pesan</button>
-        
-        <button data-tab="attendance">Absen</button>
-        <button data-tab="report">Laporan</button>
-        <button data-tab="expenses">Daftar Pengeluaran</button>
-        <button data-tab="loyalty">Loyalty</button>
         <button data-tab="orders" class="active">Daftar Pesanan</button>
         <button data-tab="history">Riwayat Penjualan</button>
+        <button data-tab="loyalty">Daftar Pelanggan</button>
+        <button data-tab="attendance">Absen</button>
         <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
-        <a class="link-btn" href="owner.html">Owner</a>
+        <a class="link-btn" href="owner.html" style="display:none;">Owner</a>
       </div>
     </header>
 
@@ -422,7 +419,7 @@
       <div class="row" style="justify-content:space-between; margin-bottom:12px;">
         <div>
           <h2 style="margin:0;">Menu Pesan</h2>
-          <div class="muted">Pilih kategori, klik <strong>Tambahkan</strong>, lalu atur <strong>Beli Dari</strong> &amp; metode pemesanan.</div>
+          <div class="muted" style="display:none;">Pilih kategori, klik <strong>Tambahkan</strong>, lalu atur <strong>Beli Dari</strong> &amp; metode pemesanan.</div>
         </div>
         <button type="button" id="closeOrderModalBtn" class="ghost">Tutup</button>
       </div>
@@ -962,6 +959,9 @@ ${statusLine}`;
       if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
       if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
       if ($("modalMsg")) $("modalMsg").textContent = "";
+      if ($("modalMenuSearch")) $("modalMenuSearch").style.display = "";
+      if ($("modalCategoryPills")) $("modalCategoryPills").style.display = "";
+      if ($("modalMenuGrid")) $("modalMenuGrid").style.display = "";
       renderCategoryPills("modalCategoryPills", modalCat, (k) => { modalCat = k; renderCategoryPills("modalCategoryPills", modalCat, arguments.callee); renderModalMenuGrid(); });
       renderModalMenuGrid();
       renderModalCart();
@@ -969,6 +969,7 @@ ${statusLine}`;
       refreshMergeOptions("modalMergeTarget");
       syncFlowVisibility("modal");
       $("orderModal").classList.add("open");
+      $("modalMenuGrid")?.scrollIntoView({ behavior: "instant", block: "nearest" });
     });
     $("closeOrderModalBtn")?.addEventListener("click", () => $("orderModal").classList.remove("open"));
     $("modalMenuSearch")?.addEventListener("input", renderModalMenuGrid);
