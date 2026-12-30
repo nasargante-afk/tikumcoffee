@@ -4,156 +4,418 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Portal Owner — Titik Kumpul Coffee</title>
+  <link rel="icon" href="icon-192.png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
-    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b45309; }
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b87a14; --danger:#a6332c; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-    header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
-    main { max-width:1160px; margin:18px auto; padding:0 16px 40px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
-    .lock { max-width:340px; margin:48px auto; text-align:center; }
-    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px; }
-    .kpi .val { font-size:22px; font-weight:700; margin-top:4px; }
-    .grid { display:grid; grid-template-columns:2fr 1fr; gap:14px; }
-    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
-    input, select, button { padding:8px 10px; border-radius:8px; font-size:14px; }
-    input, select { border:1px solid var(--line); background:#fff; width:100%; margin-bottom:8px; }
-    button { border:0; font-weight:600; cursor:pointer; }
-    .btn-primary { background:var(--accent); color:#fff; }
-    .btn-warn { background:#fef3c7; color:var(--warn); }
-    table { width:100%; border-collapse:collapse; font-size:13px; }
-    th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; }
-    .muted { color:var(--muted); font-size:12px; }
+    header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    .brand { font-weight:700; font-size:17px; }
+    .nav { display:flex; flex-wrap:wrap; gap:6px; }
+    .nav button, .link-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; }
+    .nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    main { max-width:1100px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    h2 { margin:0 0 12px; font-size:18px; }
+    h3 { margin:0 0 10px; font-size:15px; }
+    .grid-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+    .kpi { border:1px solid var(--line); border-radius:10px; padding:14px; background:#fcfbf8; }
+    .kpi .label { font-size:12px; color:var(--muted); }
+    .kpi .val { font-size:20px; font-weight:700; margin-top:4px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+    input, select { border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; background:#fff; flex:1; min-width:140px; }
+    button.primary { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:600; }
+    button.warn { background:var(--warn); color:#fff; border:0; border-radius:8px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.danger { background:var(--danger); color:#fff; border:0; border-radius:8px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:middle; }
+    .muted { color:var(--muted); font-size:13px; }
+    .auth-box { max-width:360px; margin:60px auto; }
+    .qr-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; margin-top:12px; }
+    .qr-card { border:1px solid var(--line); border-radius:12px; padding:14px; text-align:center; background:#fff; break-inside:avoid; }
+    .qr-box { display:flex; justify-content:center; margin:10px 0; }
+    .qr-title { font-weight:700; font-size:16px; }
+    .qr-url { font-size:11px; color:var(--muted); word-break:break-all; }
+    @media print {
+      header, .no-print { display:none !important; }
+      body { background:#fff; }
+      main { max-width:none; padding:0; }
+      .card { border:0; padding:0; }
+      .qr-grid { grid-template-columns:repeat(3,1fr); gap:10px; }
+      .qr-card { border:1px solid #444; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <strong>Titik Kumpul — Portal Owner</strong>
-    <a href="kasir.html" class="muted">Ke Kasir</a>
-  </header>
-
-  <main>
-    <div id="lock-box" class="card lock">
-      <h2 style="margin:0 0 8px;">PIN Owner</h2>
-      <input id="pin-input" type="password" placeholder="Masukkan PIN Owner" />
-      <button class="btn-primary" id="btn-unlock" style="width:100%;">Masuk</button>
-      <p class="muted" id="pin-msg"></p>
+  <div id="authGate" class="card auth-box">
+    <h2>PIN Owner</h2>
+    <p class="muted">Masukkan PIN untuk membuka Portal Owner Titik Kumpul Coffee.</p>
+    <div class="row">
+      <input id="pinInput" type="password" placeholder="PIN Owner" autocomplete="off" />
+      <button id="pinBtn" class="primary">Masuk</button>
     </div>
+    <div id="pinMsg" class="muted"></div>
+  </div>
 
-    <div id="app" style="display:none;">
-      <div class="kpis">
-        <div class="card kpi"><div class="muted">Omset Lunas</div><div class="val" id="kpi-rev">Rp 0</div></div>
-        <div class="card kpi"><div class="muted">Estimasi HPP</div><div class="val" id="kpi-hpp">Rp 0</div></div>
-        <div class="card kpi"><div class="muted">Estimasi Laba Kotor</div><div class="val" id="kpi-profit">Rp 0</div></div>
-        <div class="card kpi"><div class="muted">Piutang Tertahan</div><div class="val" id="kpi-debt">Rp 0</div></div>
+  <div id="app" style="display:none;">
+    <header>
+      <div class="brand">Titik Kumpul — Portal Owner</div>
+      <div class="nav">
+        <button data-tab="dashboard" class="active">Dashboard</button>
+        <button data-tab="hpp">Kalkulator HPP</button>
+        <button data-tab="ingredients">Daftar Bahan</button>
+        <button data-tab="products">Produk</button>
+        <button data-tab="qr">QR Meja</button>
+        <a class="link-btn" href="kasir.html">Kasir</a>
+        <a class="link-btn" href="index.html">Portal</a>
       </div>
+    </header>
 
-      <div class="grid">
+    <main>
+      
+      <section id="tab-dashboard" class="tab-panel">
         <div class="card">
-          <h2 style="margin:0 0 10px;">Kelola Menu & HPP</h2>
-          <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:6px;">
-            <input id="m-name" placeholder="Nama menu" />
-            <input id="m-cat" placeholder="Kategori" />
-            <input id="m-price" type="number" placeholder="Harga" />
-            <input id="m-hpp" type="number" placeholder="HPP" />
-            <button class="btn-primary" id="btn-add-menu">Simpan</button>
+          <h2>Dashboard</h2>
+          <div class="grid-kpi">
+            <div class="kpi"><div class="label">Omset Lunas</div><div id="kpiOmset" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Estimasi HPP</div><div id="kpiHpp" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Estimasi Laba Kotor</div><div id="kpiLaba" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Total Pengeluaran</div><div id="kpiExpense" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Piutang Tertahan</div><div id="kpiPiutang" class="val">Rp 0</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Keamanan PIN</h3>
+          <div class="row">
+            <input id="newCashierPin" placeholder="PIN Kasir baru" />
+            <input id="newOwnerPin" placeholder="PIN Owner baru" />
+            <button id="savePinsBtn" class="primary">Simpan PIN</button>
+          </div>
+          <div id="pinSaveMsg" class="muted"></div>
+        </div>
+      </section>
+
+      
+      <section id="tab-hpp" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Kalkulator HPP</h2>
+          <div class="row">
+            <select id="recipeIngSelect"></select>
+            <input id="recipeQty" type="number" step="any" min="0" placeholder="Takaran (sesuai satuan bahan)" />
+            <button id="addRecipeBtn" class="primary">+ Tambah Bahan</button>
           </div>
           <table>
-            <thead><tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>HPP</th><th>Status</th><th></th></tr></thead>
-            <tbody id="menu-rows"></tbody>
+            <thead><tr><th>Bahan</th><th>Takaran</th><th>Biaya</th><th></th></tr></thead>
+            <tbody id="recipeBody"></tbody>
+          </table>
+          <div class="row" style="margin-top:12px; align-items:center;">
+            <div><strong>Total HPP / Porsi:</strong> <span id="calcHppVal">Rp 0</span></div>
+            <input id="prodNameFromHpp" placeholder="Nama produk" />
+            <input id="prodCatFromHpp" placeholder="Kategori (cth: Kopi Klasik)" />
+            <input id="prodPriceFromHpp" type="number" min="0" placeholder="Harga jual" />
+            <button id="saveProductFromHppBtn" class="primary">Simpan ke Produk</button>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="tab-ingredients" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Daftar Bahan</h2>
+          <div class="row">
+            <input id="ingName" placeholder="Nama bahan (cth: Susu UHT)" />
+            <input id="ingUnit" placeholder="Satuan (ml / gr / pcs)" />
+            <input id="ingPackPrice" type="number" min="0" placeholder="Harga beli kemasan" />
+            <input id="ingPackQty" type="number" min="1" step="any" placeholder="Isi kemasan (cth: 1000)" />
+            <input id="ingStock" type="number" min="0" step="any" placeholder="Stok saat ini" />
+            <button id="saveIngBtn" class="primary">Simpan</button>
+          </div>
+          <table>
+            <thead><tr><th>Bahan</th><th>Harga / Satuan</th><th>Stok</th><th>Aksi</th></tr></thead>
+            <tbody id="ingBody"></tbody>
           </table>
         </div>
+      </section>
 
+      
+      <section id="tab-products" class="tab-panel" style="display:none;">
         <div class="card">
-          <h3 style="margin:0 0 10px;">Keamanan PIN</h3>
-          <input id="pin-cashier" placeholder="PIN Kasir baru" />
-          <input id="pin-owner" placeholder="PIN Owner baru" />
-          <button class="btn-primary" id="btn-save-pins" style="width:100%;">Simpan PIN</button>
+          <h2>Produk</h2>
+          <div class="row">
+            <input id="prodName" placeholder="Nama produk" />
+            <input id="prodCat" placeholder="Kategori" />
+            <input id="prodPrice" type="number" min="0" placeholder="Harga jual" />
+            <input id="prodHpp" type="number" min="0" placeholder="HPP" />
+            <button id="saveProdBtn" class="primary">Simpan</button>
+          </div>
+          <table>
+            <thead><tr><th>Produk</th><th>Kategori</th><th>Harga</th><th>HPP</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="prodBody"></tbody>
+          </table>
         </div>
-      </div>
-    </div>
-  </main>
+      </section>
+
+      
+      <section id="tab-qr" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="no-print">
+            <h2>QR Meja</h2>
+            <p class="muted">Generate QR otomatis untuk setiap meja agar pelanggan langsung membuka <code>order.html?meja=...</code>.</p>
+            <div class="row">
+              <input id="qrBaseUrl" placeholder="Base URL order.html" />
+              <input id="qrCount" type="number" min="1" max="100" value="10" placeholder="Jumlah meja" />
+              <input id="qrPrefix" value="Meja " placeholder="Prefix label (cth: Meja )" />
+              <button id="genQrBtn" class="primary">Generate QR</button>
+              <button id="printQrBtn" class="ghost">Cetak Lembar QR</button>
+            </div>
+            <div class="row">
+              <input id="qrCustomList" placeholder="Kode kustom opsional (pisah koma, cth: 01, 02, Bar, Lesehan-1)" />
+            </div>
+          </div>
+          <div id="qrGrid" class="qr-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
     import {
-      collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+      collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    const $ = (id) => document.getElementById(id);
     let ownerPin = "9999";
+    let ingredients = [];
+    let recipeItems = [];
+    let orders = [];
+    let expenses = [];
 
-    document.getElementById("btn-unlock").onclick = async () => {
+    const defaultBaseUrl = () => {
+      const url = new URL("./order.html", window.location.href);
+      return url.href.split("?")[0];
+    };
+    $("qrBaseUrl").value = defaultBaseUrl();
+
+    // Auth PIN
+    async function loadPins() {
       const snap = await getDoc(doc(db, "settings", "pins"));
       if (snap.exists() && snap.data().owner) ownerPin = String(snap.data().owner);
-      if (document.getElementById("pin-input").value === ownerPin) {
-        document.getElementById("lock-box").style.display = "none";
-        document.getElementById("app").style.display = "block";
-        startOwnerSync();
-      } else {
-        document.getElementById("pin-msg").textContent = "PIN salah.";
-      }
-    };
+    }
+    loadPins();
 
-    function startOwnerSync() {
+    $("pinBtn").addEventListener("click", async () => {
+      await loadPins();
+      if ($("pinInput").value.trim() === ownerPin) {
+        $("authGate").style.display = "none";
+        $("app").style.display = "block";
+        initListeners();
+        renderQrList();
+      } else {
+        $("pinMsg").textContent = "PIN Owner salah.";
+      }
+    });
+
+    $("savePinsBtn").addEventListener("click", async () => {
+      const cashier = $("newCashierPin").value.trim();
+      const owner = $("newOwnerPin").value.trim();
+      const payload = {};
+      if (cashier) payload.cashier = cashier;
+      if (owner) payload.owner = owner;
+      if (!Object.keys(payload).length) return;
+      await setDoc(doc(db, "settings", "pins"), payload, { merge: true });
+      if (owner) ownerPin = owner;
+      $("pinSaveMsg").textContent = "PIN berhasil diperbarui.";
+      $("newCashierPin").value = "";
+      $("newOwnerPin").value = "";
+    });
+
+    // Tabs
+    document.querySelectorAll(".nav button[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        $("tab-" + btn.dataset.tab).style.display = "block";
+      });
+    });
+
+    function calcDashboard() {
+      let omset = 0, hpp = 0, piutang = 0;
+      for (const o of orders) {
+        const total = Number(o.total || 0);
+        const hppO = Number(o.hppTotal || 0);
+        if (o.status === "paid") { omset += total; hpp += hppO; }
+        if (o.status === "debt") { piutang += total; }
+      }
+      const exp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      $("kpiOmset").textContent = fmtRp(omset);
+      $("kpiHpp").textContent = fmtRp(hpp);
+      $("kpiLaba").textContent = fmtRp(omset - hpp);
+      $("kpiExpense").textContent = fmtRp(exp);
+      $("kpiPiutang").textContent = fmtRp(piutang);
+    }
+
+    function renderRecipe() {
+      const tbody = $("recipeBody");
+      tbody.innerHTML = "";
+      let totalHpp = 0;
+      recipeItems.forEach((item, idx) => {
+        const cost = Number(item.unitCost || 0) * Number(item.qty || 0);
+        totalHpp += cost;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${item.name}</td><td>${item.qty} ${item.unit}</td><td>${fmtRp(cost)}</td><td><button class="danger" data-i="${idx}">Hapus</button></td>`;
+        tbody.appendChild(tr);
+      });
+      tbody.querySelectorAll("button[data-i]").forEach((b) => {
+        b.addEventListener("click", () => {
+          recipeItems.splice(Number(b.dataset.i), 1);
+          renderRecipe();
+        });
+      });
+      $("calcHppVal").textContent = fmtRp(totalHpp);
+      return totalHpp;
+    }
+
+    function initListeners() {
       onSnapshot(collection(db, "orders"), (snap) => {
-        const orders = snap.docs.map(d => d.data());
-        const paid = orders.filter(o => o.status === "paid");
-        const debt = orders.filter(o => o.status === "debt");
-        const rev = paid.reduce((s, o) => s + (o.total || 0), 0);
-        const hpp = paid.reduce((s, o) => s + (o.hppTotal || 0), 0);
-        document.getElementById("kpi-rev").textContent = fmtRp(rev);
-        document.getElementById("kpi-hpp").textContent = fmtRp(hpp);
-        document.getElementById("kpi-profit").textContent = fmtRp(rev - hpp);
-        document.getElementById("kpi-debt").textContent = fmtRp(debt.reduce((s, o) => s + (o.total || 0), 0));
+        orders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        calcDashboard();
+      });
+      onSnapshot(collection(db, "expenses"), (snap) => {
+        expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        calcDashboard();
+      });
+
+      onSnapshot(collection(db, "ingredients"), (snap) => {
+        ingredients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const sel = $("recipeIngSelect");
+        sel.innerHTML = ingredients.map((i) => `<option value="${i.id}">${i.name} (${fmtRp(i.unitCost || 0)}/${i.unit || "unit"})</option>`).join("");
+        const body = $("ingBody");
+        body.innerHTML = "";
+        for (const i of ingredients) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${i.name}</td>
+            <td>${fmtRp(i.unitCost || 0)} / ${i.unit || "unit"}</td>
+            <td>${i.stock ?? 0} ${i.unit || ""}</td>
+            <td><button class="danger" data-del-ing="${i.id}">Hapus</button></td>`;
+          body.appendChild(tr);
+        }
+        body.querySelectorAll("[data-del-ing]").forEach((b) => {
+          b.addEventListener("click", () => deleteDoc(doc(db, "ingredients", b.dataset.delIng)));
+        });
       });
 
       onSnapshot(collection(db, "menu"), (snap) => {
-        const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        document.getElementById("menu-rows").innerHTML = rows.map(m => `
-          <tr>
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const body = $("prodBody");
+        body.innerHTML = "";
+        for (const m of items) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
             <td>${m.name}</td>
             <td>${m.category || "-"}</td>
-            <td>${fmtRp(m.price)}</td>
+            <td>${fmtRp(m.price || 0)}</td>
             <td>${fmtRp(m.hpp || 0)}</td>
-            <td>${m.active ? "Aktif" : "Nonaktif"}</td>
+            <td>${m.active === false ? "Nonaktif" : "Aktif"}</td>
             <td>
-              <button class="btn-warn" data-toggle="${m.id}:${!m.active}">${m.active ? "Off" : "On"}</button>
-              <button data-del="${m.id}">Hapus</button>
-            </td>
-          </tr>
-        `).join("");
-
-        document.querySelectorAll("[data-toggle]").forEach(b => {
-          b.onclick = async () => {
-            const [id, val] = b.dataset.toggle.split(":");
-            await updateDoc(doc(db, "menu", id), { active: val === "true" });
-          };
+              <button class="warn" data-toggle="${m.id}" data-active="${m.active !== false}">${m.active !== false ? "Off" : "On"}</button>
+              <button class="danger" data-del-prod="${m.id}">Hapus</button>
+            </td>`;
+          body.appendChild(tr);
+        }
+        body.querySelectorAll("[data-toggle]").forEach((b) => {
+          b.addEventListener("click", () => updateDoc(doc(db, "menu", b.dataset.toggle), { active: b.dataset.active !== "true" }));
         });
-        document.querySelectorAll("[data-del]").forEach(b => {
-          b.onclick = async () => deleteDoc(doc(db, "menu", b.dataset.del));
+        body.querySelectorAll("[data-del-prod]").forEach((b) => {
+          b.addEventListener("click", () => deleteDoc(doc(db, "menu", b.dataset.delProd)));
         });
       });
     }
 
-    document.getElementById("btn-add-menu").onclick = async () => {
-      const name = document.getElementById("m-name").value.trim();
-      const category = document.getElementById("m-cat").value.trim() || "Kopi";
-      const price = Number(document.getElementById("m-price").value);
-      const hpp = Number(document.getElementById("m-hpp").value) || 0;
-      if (!name || !price) return alert("Nama dan harga wajib diisi.");
-      await addDoc(collection(db, "menu"), { name, category, price, hpp, active: true });
-      document.getElementById("m-name").value = "";
-      document.getElementById("m-price").value = "";
-      document.getElementById("m-hpp").value = "";
-    };
+    // Ingredients
+    $("saveIngBtn").addEventListener("click", async () => {
+      const name = $("ingName").value.trim();
+      const unit = $("ingUnit").value.trim() || "unit";
+      const packPrice = Number($("ingPackPrice").value || 0);
+      const packQty = Number($("ingPackQty").value || 1) || 1;
+      const stock = Number($("ingStock").value || 0);
+      if (!name) return;
+      await addDoc(collection(db, "ingredients"), {
+        name, unit, packPrice, packQty, unitCost: packPrice / packQty, stock, createdAt: serverTimestamp()
+      });
+      $("ingName").value = $("ingPackPrice").value = $("ingPackQty").value = $("ingStock").value = "";
+    });
 
-    document.getElementById("btn-save-pins").onclick = async () => {
-      const c = document.getElementById("pin-cashier").value.trim();
-      const o = document.getElementById("pin-owner").value.trim();
-      if (!c || !o) return alert("Isi kedua PIN.");
-      await setDoc(doc(db, "settings", "pins"), { cashier: c, owner: o }, { merge: true });
-      alert("PIN tersimpan di Firestore.");
-    };
+    // Recipe -> Product
+    $("addRecipeBtn").addEventListener("click", () => {
+      const ing = ingredients.find((x) => x.id === $("recipeIngSelect").value);
+      const qty = Number($("recipeQty").value || 0);
+      if (!ing || qty <= 0) return;
+      recipeItems.push({ id: ing.id, name: ing.name, unit: ing.unit || "unit", unitCost: Number(ing.unitCost || 0), qty });
+      $("recipeQty").value = "";
+      renderRecipe();
+    });
+
+    $("saveProductFromHppBtn").addEventListener("click", async () => {
+      const name = $("prodNameFromHpp").value.trim();
+      const category = $("prodCatFromHpp").value.trim() || "Umum";
+      const price = Number($("prodPriceFromHpp").value || 0);
+      const hpp = renderRecipe();
+      if (!name || price <= 0) return;
+      await addDoc(collection(db, "menu"), {
+        name, category, price, hpp, active: true, recipe: recipeItems, createdAt: serverTimestamp()
+      });
+      $("prodNameFromHpp").value = $("prodCatFromHpp").value = $("prodPriceFromHpp").value = "";
+      recipeItems = [];
+      renderRecipe();
+      alert("Produk tersimpan ke menu.");
+    });
+
+    // Products direct
+    $("saveProdBtn").addEventListener("click", async () => {
+      const name = $("prodName").value.trim();
+      const category = $("prodCat").value.trim() || "Umum";
+      const price = Number($("prodPrice").value || 0);
+      const hpp = Number($("prodHpp").value || 0);
+      if (!name) return;
+      await addDoc(collection(db, "menu"), { name, category, price, hpp, active: true, createdAt: serverTimestamp() });
+      $("prodName").value = $("prodCat").value = $("prodPrice").value = $("prodHpp").value = "";
+    });
+
+    // QR per Meja
+    function renderQrList() {
+      const base = ($("qrBaseUrl").value.trim() || defaultBaseUrl()).split("?")[0];
+      const prefix = $("qrPrefix").value;
+      const custom = $("qrCustomList").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const count = Math.max(1, Math.min(100, Number($("qrCount").value || 10)));
+      const codes = custom.length ? custom : Array.from({ length: count }, (_, i) => String(i + 1).padStart(2, "0"));
+
+      const grid = $("qrGrid");
+      grid.innerHTML = "";
+      for (const code of codes) {
+        const targetUrl = `${base}?meja=${encodeURIComponent(code)}`;
+        const card = document.createElement("div");
+        card.className = "qr-card";
+        const box = document.createElement("div");
+        box.className = "qr-box";
+        card.innerHTML = `<div class="qr-title">${prefix}${code}</div>`;
+        card.appendChild(box);
+        const urlEl = document.createElement("div");
+        urlEl.className = "qr-url";
+        urlEl.textContent = targetUrl;
+        card.appendChild(urlEl);
+        grid.appendChild(card);
+
+        new QRCode(box, { text: targetUrl, width: 150, height: 150 });
+      }
+    }
+
+    $("genQrBtn").addEventListener("click", renderQrList);
+    $("printQrBtn").addEventListener("click", () => window.print());
   </script>
 </body>
 </html>
