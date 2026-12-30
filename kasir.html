@@ -10,6 +10,10 @@
     * { box-sizing: border-box; }
     body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
     header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    body.nav-only header { position:static; min-height:calc(100vh - 32px); flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:18px; background:transparent; border-bottom:0; }
+    body.nav-only .nav { flex-direction:column; width:100%; max-width:340px; gap:10px; }
+    body.nav-only .nav button, body.nav-only .nav .link-btn { width:100%; text-align:center; padding:13px 16px; font-size:15px; border-radius:10px; }
+    body.nav-only main { display:none; }
     .brand { font-weight:700; font-size:17px; }
     .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
     .nav button, .link-btn, a.wa-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; display:inline-block; }
@@ -251,6 +255,7 @@
             <input id="repNote" placeholder="Catatan shift / selisih (opsional)" />
             <button id="repSaveBtn" class="primary">Simpan Laporan</button>
             <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
+            <button id="repResetBtn" type="button" class="danger">Reset Laporan</button>
           </div>
           <div id="repMsg" class="muted"></div>
         </div>
@@ -381,12 +386,24 @@
               <div class="muted">Mencakup transaksi lunas dan piutang (pelanggan lupa bayar / belum ada uang).</div>
             </div>
             <div class="row" style="margin:0;">
-              <select id="historyFilterStatus" style="max-width:170px;">
+              <select id="historyFilterStatus" style="max-width:160px;">
                 <option value="all">Lunas &amp; Piutang</option>
                 <option value="paid">Lunas saja</option>
                 <option value="debt">Piutang saja</option>
               </select>
-              <input id="historyDate" type="date" style="max-width:180px;" />
+              <select id="historyPeriodMode" style="max-width:155px;">
+                <option value="day">Hari</option>
+                <option value="month">Bulan</option>
+                <option value="year">Tahun</option>
+                <option value="custom">Custom Tanggal</option>
+              </select>
+              <input id="historyDate" type="date" style="max-width:175px;" />
+              <input id="historyMonth" type="month" style="max-width:175px; display:none;" />
+              <input id="historyYear" type="number" min="2020" max="2099" placeholder="Tahun (cth: 2026)" style="max-width:130px; display:none;" />
+              <span id="historyCustomRange" class="row" style="margin:0; display:none;">
+                <input id="historyDateFrom" type="date" style="max-width:160px;" />
+                <input id="historyDateTo" type="date" style="max-width:160px;" />
+              </span>
             </div>
           </div>
           <div class="grid-kpi" style="margin-bottom:12px;">
@@ -547,6 +564,9 @@ ${statusLine}`;
       if ($("pinInput").value.trim() === cashierPin) {
         $("authGate").style.display = "none";
         $("app").style.display = "block";
+        document.body.classList.add("nav-only");
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
         startListeners();
       } else {
         $("pinMsg").textContent = "PIN Kasir salah.";
@@ -555,6 +575,7 @@ ${statusLine}`;
 
     document.querySelectorAll(".nav button[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        document.body.classList.remove("nav-only");
         document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
@@ -1302,6 +1323,21 @@ Pengeluaran: ${fmtRp(exp)}`;
       alert("Rekap laporan disalin.");
     });
 
+    $("repResetBtn").addEventListener("click", async () => {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
+      if (!dayReports.length) {
+        $("repMsg").textContent = `Tidak ada laporan manual pada tanggal ${target} untuk direset.`;
+        return;
+      }
+      const ok = confirm(`Yakin ingin mereset (menghapus) ${dayReports.length} laporan manual pada tanggal ${target}? Tindakan ini tidak bisa dibatalkan.`);
+      if (!ok) return;
+      for (const r of dayReports) {
+        await deleteDoc(doc(db, "manualReports", r.id));
+      }
+      $("repMsg").textContent = `Laporan tanggal ${target} berhasil direset.`;
+    });
+
     function resolveCustomerByWaOrId(raw) {
       const clean = String(raw || "").trim();
       if (!clean) return null;
@@ -1438,6 +1474,39 @@ Pengeluaran: ${fmtRp(exp)}`;
 
 
     $("historyDate").value = todayStr();
+    $("historyMonth").value = todayStr().slice(0, 7);
+    $("historyYear").value = todayStr().slice(0, 4);
+    $("historyDateFrom").value = todayStr();
+    $("historyDateTo").value = todayStr();
+
+    function syncHistoryPeriodInputs() {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if ($("historyDate")) $("historyDate").style.display = mode === "day" ? "" : "none";
+      if ($("historyMonth")) $("historyMonth").style.display = mode === "month" ? "" : "none";
+      if ($("historyYear")) $("historyYear").style.display = mode === "year" ? "" : "none";
+      if ($("historyCustomRange")) $("historyCustomRange").style.display = mode === "custom" ? "flex" : "none";
+    }
+
+    function matchesHistoryPeriod(dateStr) {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if (mode === "month") {
+        const m = $("historyMonth")?.value || todayStr().slice(0, 7);
+        return dateStr.startsWith(m);
+      }
+      if (mode === "year") {
+        const y = String($("historyYear")?.value || todayStr().slice(0, 4)).trim();
+        return dateStr.startsWith(y);
+      }
+      if (mode === "custom") {
+        const from = $("historyDateFrom")?.value || "";
+        const to = $("historyDateTo")?.value || "";
+        if (from && dateStr < from) return false;
+        if (to && dateStr > to) return false;
+        return true;
+      }
+      const target = $("historyDate")?.value || todayStr();
+      return dateStr === target;
+    }
 
     function renderAllOrders() {
       const filter = $("orderFilterStatus")?.value || "all";
@@ -1486,21 +1555,20 @@ Pengeluaran: ${fmtRp(exp)}`;
     }
 
     function renderSalesHistory() {
-      const target = $("historyDate")?.value || todayStr();
       const filter = $("historyFilterStatus")?.value || "all";
 
       const dayOrders = orders.filter((o) => {
         if (o.status !== "paid" && o.status !== "debt") return false;
         if (filter !== "all" && o.status !== filter) return false;
-        return toDateStr(o.settledAt || o.createdAt) === target;
+        return matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt));
       });
 
       const sorted = [...dayOrders].sort((a, b) =>
         ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
       );
 
-      const allDayPaid = orders.filter((o) => o.status === "paid" && toDateStr(o.settledAt || o.createdAt) === target);
-      const allDayDebt = orders.filter((o) => o.status === "debt" && toDateStr(o.settledAt || o.createdAt) === target);
+      const allDayPaid = orders.filter((o) => o.status === "paid" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
+      const allDayDebt = orders.filter((o) => o.status === "debt" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
 
       const totalQty = sorted.reduce((sum, o) => sum + (o.items || []).reduce((s, i) => s + Number(i.qty || 0), 0), 0);
       const totalOmset = allDayPaid.reduce((sum, o) => sum + Number(o.total || 0), 0);
@@ -1539,7 +1607,12 @@ Pengeluaran: ${fmtRp(exp)}`;
     }
 
     $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
+    $("historyPeriodMode")?.addEventListener("change", () => { syncHistoryPeriodInputs(); renderSalesHistory(); });
     $("historyDate")?.addEventListener("change", renderSalesHistory);
+    $("historyMonth")?.addEventListener("change", renderSalesHistory);
+    $("historyYear")?.addEventListener("input", renderSalesHistory);
+    $("historyDateFrom")?.addEventListener("change", renderSalesHistory);
+    $("historyDateTo")?.addEventListener("change", renderSalesHistory);
     $("historyFilterStatus")?.addEventListener("change", renderSalesHistory);
 
     function startListeners() {
