@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Owner — Titik Kumpul Coffee</title>
+  <style>
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b45309; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+    main { max-width:1160px; margin:18px auto; padding:0 16px 40px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .lock { max-width:340px; margin:48px auto; text-align:center; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px; }
+    .kpi .val { font-size:22px; font-weight:700; margin-top:4px; }
+    .grid { display:grid; grid-template-columns:2fr 1fr; gap:14px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    input, select, button { padding:8px 10px; border-radius:8px; font-size:14px; }
+    input, select { border:1px solid var(--line); background:#fff; width:100%; margin-bottom:8px; }
+    button { border:0; font-weight:600; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-warn { background:#fef3c7; color:var(--warn); }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Titik Kumpul — Portal Owner</strong>
+    <a href="kasir.html" class="muted">Ke Kasir</a>
+  </header>
+
+  <main>
+    <div id="lock-box" class="card lock">
+      <h2 style="margin:0 0 8px;">PIN Owner</h2>
+      <input id="pin-input" type="password" placeholder="Masukkan PIN Owner" />
+      <button class="btn-primary" id="btn-unlock" style="width:100%;">Masuk</button>
+      <p class="muted" id="pin-msg"></p>
+    </div>
+
+    <div id="app" style="display:none;">
+      <div class="kpis">
+        <div class="card kpi"><div class="muted">Omset Lunas</div><div class="val" id="kpi-rev">Rp 0</div></div>
+        <div class="card kpi"><div class="muted">Estimasi HPP</div><div class="val" id="kpi-hpp">Rp 0</div></div>
+        <div class="card kpi"><div class="muted">Estimasi Laba Kotor</div><div class="val" id="kpi-profit">Rp 0</div></div>
+        <div class="card kpi"><div class="muted">Piutang Tertahan</div><div class="val" id="kpi-debt">Rp 0</div></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2 style="margin:0 0 10px;">Kelola Menu & HPP</h2>
+          <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:6px;">
+            <input id="m-name" placeholder="Nama menu" />
+            <input id="m-cat" placeholder="Kategori" />
+            <input id="m-price" type="number" placeholder="Harga" />
+            <input id="m-hpp" type="number" placeholder="HPP" />
+            <button class="btn-primary" id="btn-add-menu">Simpan</button>
+          </div>
+          <table>
+            <thead><tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>HPP</th><th>Status</th><th></th></tr></thead>
+            <tbody id="menu-rows"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 10px;">Keamanan PIN</h3>
+          <input id="pin-cashier" placeholder="PIN Kasir baru" />
+          <input id="pin-owner" placeholder="PIN Owner baru" />
+          <button class="btn-primary" id="btn-save-pins" style="width:100%;">Simpan PIN</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db, fmtRp } from "./js/firebase-config.js";
+    import {
+      collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    let ownerPin = "9999";
+
+    document.getElementById("btn-unlock").onclick = async () => {
+      const snap = await getDoc(doc(db, "settings", "pins"));
+      if (snap.exists() && snap.data().owner) ownerPin = String(snap.data().owner);
+      if (document.getElementById("pin-input").value === ownerPin) {
+        document.getElementById("lock-box").style.display = "none";
+        document.getElementById("app").style.display = "block";
+        startOwnerSync();
+      } else {
+        document.getElementById("pin-msg").textContent = "PIN salah.";
+      }
+    };
+
+    function startOwnerSync() {
+      onSnapshot(collection(db, "orders"), (snap) => {
+        const orders = snap.docs.map(d => d.data());
+        const paid = orders.filter(o => o.status === "paid");
+        const debt = orders.filter(o => o.status === "debt");
+        const rev = paid.reduce((s, o) => s + (o.total || 0), 0);
+        const hpp = paid.reduce((s, o) => s + (o.hppTotal || 0), 0);
+        document.getElementById("kpi-rev").textContent = fmtRp(rev);
+        document.getElementById("kpi-hpp").textContent = fmtRp(hpp);
+        document.getElementById("kpi-profit").textContent = fmtRp(rev - hpp);
+        document.getElementById("kpi-debt").textContent = fmtRp(debt.reduce((s, o) => s + (o.total || 0), 0));
+      });
+
+      onSnapshot(collection(db, "menu"), (snap) => {
+        const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.getElementById("menu-rows").innerHTML = rows.map(m => `
+          <tr>
+            <td>${m.name}</td>
+            <td>${m.category || "-"}</td>
+            <td>${fmtRp(m.price)}</td>
+            <td>${fmtRp(m.hpp || 0)}</td>
+            <td>${m.active ? "Aktif" : "Nonaktif"}</td>
+            <td>
+              <button class="btn-warn" data-toggle="${m.id}:${!m.active}">${m.active ? "Off" : "On"}</button>
+              <button data-del="${m.id}">Hapus</button>
+            </td>
+          </tr>
+        `).join("");
+
+        document.querySelectorAll("[data-toggle]").forEach(b => {
+          b.onclick = async () => {
+            const [id, val] = b.dataset.toggle.split(":");
+            await updateDoc(doc(db, "menu", id), { active: val === "true" });
+          };
+        });
+        document.querySelectorAll("[data-del]").forEach(b => {
+          b.onclick = async () => deleteDoc(doc(db, "menu", b.dataset.del));
+        });
+      });
+    }
+
+    document.getElementById("btn-add-menu").onclick = async () => {
+      const name = document.getElementById("m-name").value.trim();
+      const category = document.getElementById("m-cat").value.trim() || "Kopi";
+      const price = Number(document.getElementById("m-price").value);
+      const hpp = Number(document.getElementById("m-hpp").value) || 0;
+      if (!name || !price) return alert("Nama dan harga wajib diisi.");
+      await addDoc(collection(db, "menu"), { name, category, price, hpp, active: true });
+      document.getElementById("m-name").value = "";
+      document.getElementById("m-price").value = "";
+      document.getElementById("m-hpp").value = "";
+    };
+
+    document.getElementById("btn-save-pins").onclick = async () => {
+      const c = document.getElementById("pin-cashier").value.trim();
+      const o = document.getElementById("pin-owner").value.trim();
+      if (!c || !o) return alert("Isi kedua PIN.");
+      await setDoc(doc(db, "settings", "pins"), { cashier: c, owner: o }, { merge: true });
+      alert("PIN tersimpan di Firestore.");
+    };
+  </script>
+</body>
+</html>

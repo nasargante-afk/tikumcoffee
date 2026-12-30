@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kasir Operasional — Titik Kumpul Coffee</title>
+  <style>
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b45309; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+    main { max-width:1160px; margin:18px auto; padding:0 16px 40px; }
+    .grid { display:grid; grid-template-columns:1.6fr 1fr; gap:16px; }
+    @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .lock { max-width:340px; margin:48px auto; text-align:center; }
+    input, select, button { padding:8px 10px; border-radius:8px; font-size:14px; }
+    input, select { border:1px solid var(--line); background:#fff; width:100%; margin-bottom:8px; }
+    button { border:0; font-weight:600; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-ghost { background:var(--bg); border:1px solid var(--line); }
+    .btn-warn { background:#fef3c7; color:var(--warn); }
+    .order { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Titik Kumpul — Kasir Operasional</strong>
+    <a href="order.html" class="muted">Buka Halaman Pelanggan</a>
+  </header>
+
+  <main>
+    <div id="lock-box" class="card lock">
+      <h2 style="margin:0 0 8px;">PIN Kasir</h2>
+      <input id="pin-input" type="password" placeholder="Masukkan PIN Kasir" />
+      <button class="btn-primary" id="btn-unlock" style="width:100%;">Masuk</button>
+      <p class="muted" id="pin-msg"></p>
+    </div>
+
+    <div id="app" class="grid" style="display:none;">
+      <div>
+        <div class="card">
+          <h2 style="margin:0 0 12px;">Antrean Pesanan (Real-Time)</h2>
+          <div id="orders-list"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px;">Daftar Piutang (Belum Lunas)</h3>
+          <div id="debts-list"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 style="margin:0 0 10px;">POS Langsung</h3>
+          <select id="pos-menu"></select>
+          <button class="btn-primary" id="btn-pos-add" style="width:100%;margin-bottom:8px;">+ Tambah Item</button>
+          <input id="pos-table" placeholder="Meja / Takeaway" />
+          <div id="pos-cart"></div>
+          <div class="row" style="margin:10px 0;"><strong>Total</strong><strong id="pos-total">Rp 0</strong></div>
+          <select id="pos-method">
+            <option value="Cash">Cash</option>
+            <option value="QRIS">QRIS</option>
+            <option value="Transfer">Transfer</option>
+          </select>
+          <div class="row">
+            <button class="btn-primary" id="btn-pos-pay" style="flex:1;">Bayar Lunas</button>
+            <button class="btn-warn" id="btn-pos-debt" style="flex:1;">Catat Piutang</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 8px;">Tutup Kas / Rekap Shift</h3>
+          <div class="row"><span>Lunas Hari Ini</span><strong id="shift-paid">Rp 0</strong></div>
+          <div class="row"><span>Piutang Aktif</span><strong id="shift-debt">Rp 0</strong></div>
+          <button class="btn-ghost" id="btn-lock" style="width:100%;margin-top:10px;">Kunci Layar Kasir</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db, fmtRp } from "./js/firebase-config.js";
+    import {
+      collection, doc, getDoc, onSnapshot, updateDoc, addDoc, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    let menu = [];
+    let posCart = [];
+    let orders = [];
+    let cashierPin = "1234";
+
+    async function loadPin() {
+      const snap = await getDoc(doc(db, "settings", "pins"));
+      if (snap.exists() && snap.data().cashier) cashierPin = String(snap.data().cashier);
+    }
+    loadPin();
+
+    document.getElementById("btn-unlock").onclick = () => {
+      if (document.getElementById("pin-input").value === cashierPin) {
+        document.getElementById("lock-box").style.display = "none";
+        document.getElementById("app").style.display = "grid";
+        startListeners();
+      } else {
+        document.getElementById("pin-msg").textContent = "PIN salah.";
+      }
+    };
+    document.getElementById("btn-lock").onclick = () => location.reload();
+
+    function startListeners() {
+      onSnapshot(collection(db, "menu"), (snap) => {
+        menu = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.getElementById("pos-menu").innerHTML = menu
+          .map(m => `<option value="${m.id}">${m.name} (${fmtRp(m.price)})</option>`).join("");
+      });
+
+      onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), (snap) => {
+        orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderOrders();
+      });
+    }
+
+    function renderOrders() {
+      const pending = orders.filter(o => o.status === "pending");
+      const debts = orders.filter(o => o.status === "debt");
+      const paid = orders.filter(o => o.status === "paid");
+
+      document.getElementById("orders-list").innerHTML = pending.length ? pending.map(o => `
+        <div class="order">
+          <div class="row"><strong>Meja ${o.table} • ${o.customerName}</strong><span class="muted">${o.temp || ""}</span></div>
+          <div class="muted" style="margin:4px 0;">${(o.items || []).map(i => `${i.name} x${i.qty}`).join(", ")}</div>
+          ${o.note ? `<div class="muted">Catatan: ${o.note}</div>` : ""}
+          <div class="row" style="margin-top:8px;">
+            <strong>${fmtRp(o.total)}</strong>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-primary" data-act="paid:${o.id}:Cash">Cash</button>
+              <button class="btn-ghost" data-act="paid:${o.id}:QRIS">QRIS</button>
+              <button class="btn-warn" data-act="debt:${o.id}:Piutang">Piutang</button>
+              <button class="btn-ghost" data-act="cancelled:${o.id}:-">Batal</button>
+            </div>
+          </div>
+        </div>
+      `).join("") : `<p class="muted">Tidak ada antrean.</p>`;
+
+      document.getElementById("debts-list").innerHTML = debts.length ? debts.map(o => `
+        <div class="order">
+          <div class="row">
+            <div><strong>${o.customerName}</strong> <span class="muted">(Meja ${o.table})</span></div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <strong>${fmtRp(o.total)}</strong>
+              <button class="btn-primary" data-act="paid:${o.id}:Cash">Lunasi</button>
+            </div>
+          </div>
+        </div>
+      `).join("") : `<p class="muted">Tidak ada piutang aktif.</p>`;
+
+      document.querySelectorAll("[data-act]").forEach(btn => {
+        btn.onclick = async () => {
+          const [status, id, method] = btn.dataset.act.split(":");
+          await updateDoc(doc(db, "orders", id), {
+            status,
+            paymentMethod: method,
+            settledAt: serverTimestamp()
+          });
+        };
+      });
+
+      document.getElementById("shift-paid").textContent = fmtRp(paid.reduce((s, o) => s + (o.total || 0), 0));
+      document.getElementById("shift-debt").textContent = fmtRp(debts.reduce((s, o) => s + (o.total || 0), 0));
+    }
+
+    document.getElementById("btn-pos-add").onclick = () => {
+      const m = menu.find(x => x.id === document.getElementById("pos-menu").value);
+      if (!m) return;
+      const found = posCart.find(x => x.id === m.id);
+      if (found) found.qty += 1;
+      else posCart.push({ id: m.id, name: m.name, price: m.price, hpp: m.hpp || 0, qty: 1 });
+      renderPosCart();
+    };
+
+    function renderPosCart() {
+      document.getElementById("pos-cart").innerHTML = posCart.map(c =>
+        `<div class="row"><span>${c.name} x${c.qty}</span><span>${fmtRp(c.price * c.qty)}</span></div>`
+      ).join("") || `<p class="muted">Kosong</p>`;
+      document.getElementById("pos-total").textContent = fmtRp(posCart.reduce((s, c) => s + c.price * c.qty, 0));
+    }
+
+    async function savePos(status) {
+      if (!posCart.length) return alert("Belum ada item.");
+      const total = posCart.reduce((s, c) => s + c.price * c.qty, 0);
+      const hppTotal = posCart.reduce((s, c) => s + (c.hpp || 0) * c.qty, 0);
+      await addDoc(collection(db, "orders"), {
+        table: document.getElementById("pos-table").value.trim() || "Walk-in",
+        customerName: "Kasir",
+        items: posCart,
+        total,
+        hppTotal,
+        status,
+        paymentMethod: status === "paid" ? document.getElementById("pos-method").value : "Piutang",
+        createdAt: serverTimestamp(),
+        settledAt: status === "paid" ? serverTimestamp() : null
+      });
+      posCart = [];
+      renderPosCart();
+    }
+
+    document.getElementById("btn-pos-pay").onclick = () => savePos("paid");
+    document.getElementById("btn-pos-debt").onclick = () => savePos("debt");
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Titik Kumpul Coffee — Portal Aplikasi</title>
+  <style>
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
+    .wrap { width:100%; max-width:720px; }
+    h1 { margin:0 0 6px; font-size:24px; }
+    p { margin:0 0 20px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    a.card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; transition:transform .12s ease, border-color .12s ease; }
+    a.card:hover { transform:translateY(-2px); border-color:var(--accent); }
+    .title { font-weight:700; font-size:16px; margin-bottom:6px; }
+    .desc { font-size:13px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Titik Kumpul Coffee</h1>
+    <p>Pilih bagian aplikasi yang ingin dibuka:</p>
+    <div class="grid">
+      <a class="card" href="order.html?meja=01">
+        <div class="title">1. Pelanggan</div>
+        <div class="desc">Pesan mandiri via QR & catatan varian.</div>
+      </a>
+      <a class="card" href="kasir.html">
+        <div class="title">2. Kasir Operasional</div>
+        <div class="desc">Antrean real-time, POS langsung, piutang & shift.</div>
+      </a>
+      <a class="card" href="owner.html">
+        <div class="title">3. Owner</div>
+        <div class="desc">Omset, HPP, laba kotor, kelola menu & PIN.</div>
+      </a>
+    </div>
+  </div>
+</body>
+</html>
