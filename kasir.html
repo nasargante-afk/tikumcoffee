@@ -356,13 +356,17 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;">
             <h2 style="margin:0;">Daftar Pesanan</h2>
-            <select id="orderFilterStatus" style="max-width:200px;">
-              <option value="all">Semua Status</option>
-              <option value="pending">Antrean (Pending)</option>
-              <option value="debt">Piutang</option>
-              <option value="paid">Lunas</option>
-            </select>
+            <div class="row" style="margin:0;">
+              <select id="orderFilterStatus" style="max-width:200px;">
+                <option value="all">Semua Status</option>
+                <option value="pending">Antrean (Pending)</option>
+                <option value="debt">Piutang</option>
+                <option value="paid">Lunas</option>
+              </select>
+              <button id="ordersResetBtn" type="button" class="danger">Reset Pesanan</button>
+            </div>
           </div>
+          <div id="ordersMsg" class="muted" style="margin-bottom:8px;"></div>
           <table>
             <thead>
               <tr>
@@ -1836,6 +1840,22 @@ Pengeluaran: ${fmtRp(exp)}`;
     }
 
     $("debtSearch")?.addEventListener("input", renderDebtsTab);
+    $("ordersResetBtn")?.addEventListener("click", async () => {
+      const filter = $("orderFilterStatus")?.value || "all";
+      const targetOrders = orders.filter((o) => filter === "all" || o.status === filter);
+      if (!targetOrders.length) {
+        if ($("ordersMsg")) $("ordersMsg").textContent = "Tidak ada pesanan pada filter ini untuk direset.";
+        return;
+      }
+      const label = filter === "all" ? "semua status" : `status ${filter}`;
+      const ok = confirm(`Yakin ingin mereset (menghapus) ${targetOrders.length} pesanan (${label})? Tindakan ini tidak bisa dibatalkan.`);
+      if (!ok) return;
+      for (const o of targetOrders) {
+        await deleteDoc(doc(db, "orders", o.id));
+      }
+      if ($("ordersMsg")) $("ordersMsg").textContent = `Berhasil mereset ${targetOrders.length} pesanan (${label}).`;
+    });
+
     $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
     $("historyPeriodMode")?.addEventListener("change", () => { syncHistoryPeriodInputs(); renderSalesHistory(); });
     $("historyDate")?.addEventListener("change", renderSalesHistory);
