@@ -1773,10 +1773,22 @@ Pengeluaran: ${fmtRp(exp)}`;
       const label = getHistoryPeriodLabel();
       const ok = confirm(`Yakin ingin mereset (menghapus) ${rows.length} data riwayat penjualan untuk periode ${label}? Tindakan ini tidak bisa dibatalkan.`);
       if (!ok) return;
+      let deletedCount = 0;
+      let failedCount = 0;
       for (const o of rows) {
-        await deleteDoc(doc(db, "orders", o.id));
+        try {
+          await deleteDoc(doc(db, "orders", o.id));
+          deletedCount++;
+        } catch (err) {
+          failedCount++;
+          console.error("Reset history error:", err);
+        }
       }
-      if ($("historyMsg")) $("historyMsg").textContent = `Berhasil mereset ${rows.length} data riwayat penjualan (${label}).`;
+      if ($("historyMsg")) {
+        $("historyMsg").textContent = failedCount
+          ? `Gagal mereset ${failedCount} riwayat (cek Firestore Rules: izinkan delete pada /orders). Berhasil: ${deletedCount}.`
+          : `Berhasil mereset ${deletedCount} data riwayat penjualan (${label}).`;
+      }
     });
 
     async function settleOrderToPaid(id, deductStock = false) {
@@ -1834,7 +1846,13 @@ Pengeluaran: ${fmtRp(exp)}`;
       body.querySelectorAll("[data-debt-del]").forEach((b) => {
         b.addEventListener("click", async () => {
           if (!confirm("Hapus data piutang ini?")) return;
-          await deleteDoc(doc(db, "orders", b.dataset.debtDel));
+          try {
+            await deleteDoc(doc(db, "orders", b.dataset.debtDel));
+            if ($("debtMsg")) $("debtMsg").textContent = "Data piutang berhasil dihapus.";
+          } catch (err) {
+            console.error("Delete debt error:", err);
+            if ($("debtMsg")) $("debtMsg").textContent = "Gagal menghapus piutang (cek Firestore Rules: izinkan delete pada /orders).";
+          }
         });
       });
     }
@@ -1850,10 +1868,22 @@ Pengeluaran: ${fmtRp(exp)}`;
       const label = filter === "all" ? "semua status" : `status ${filter}`;
       const ok = confirm(`Yakin ingin mereset (menghapus) ${targetOrders.length} pesanan (${label})? Tindakan ini tidak bisa dibatalkan.`);
       if (!ok) return;
+      let deletedCount = 0;
+      let failedCount = 0;
       for (const o of targetOrders) {
-        await deleteDoc(doc(db, "orders", o.id));
+        try {
+          await deleteDoc(doc(db, "orders", o.id));
+          deletedCount++;
+        } catch (err) {
+          failedCount++;
+          console.error("Reset orders error:", err);
+        }
       }
-      if ($("ordersMsg")) $("ordersMsg").textContent = `Berhasil mereset ${targetOrders.length} pesanan (${label}).`;
+      if ($("ordersMsg")) {
+        $("ordersMsg").textContent = failedCount
+          ? `Gagal mereset ${failedCount} pesanan (cek Firestore Rules: izinkan delete pada /orders). Berhasil: ${deletedCount}.`
+          : `Berhasil mereset ${deletedCount} pesanan (${label}).`;
+      }
     });
 
     $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
