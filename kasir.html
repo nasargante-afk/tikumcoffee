@@ -56,7 +56,7 @@
     <header>
       <div class="brand">Titik Kumpul — Kasir Operasional</div>
       <div class="nav">
-        <button data-tab="pos" class="active">Pesanan & Manual</button>
+        <button data-tab="pos" class="active">Pesanan &amp; Manual</button>
         <button data-tab="attendance">Absen</button>
         <button data-tab="report">Laporan</button>
         <button data-tab="expenses">Daftar Pengeluaran</button>
@@ -67,7 +67,6 @@
     </header>
 
     <main>
-      
       <section id="tab-pos" class="tab-panel">
         <div class="grid-2">
           <div>
@@ -118,7 +117,6 @@
         </div>
       </section>
 
-      
       <section id="tab-attendance" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Absen Kasir / Barista</h2>
@@ -142,7 +140,6 @@
         </div>
       </section>
 
-      
       <section id="tab-report" class="tab-panel" style="display:none;">
         <div class="card">
           <div class="row" style="justify-content:space-between;">
@@ -162,7 +159,6 @@
         </div>
       </section>
 
-      
       <section id="tab-expenses" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Daftar Pengeluaran</h2>
@@ -184,7 +180,6 @@
         </div>
       </section>
 
-      
       <section id="tab-loyalty" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Daftar Pelanggan Loyalty Card</h2>
@@ -202,7 +197,7 @@
 
         <div class="card">
           <div class="row" style="justify-content:space-between;">
-            <h3 style="margin:0;">Pencarian & Progres Stempel</h3>
+            <h3 style="margin:0;">Pencarian &amp; Progres Stempel</h3>
             <input id="custSearch" placeholder="Cari nama atau nomor WA..." style="max-width:300px;" />
           </div>
           <table>
@@ -520,7 +515,8 @@ ${statusLine}`;
         const k = o.paymentMethod || "Cash";
         byMethod[k] = (byMethod[k] || 0) + Number(o.total || 0);
       }
-      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("\n") || "- Tidak ada";
+      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("
+") || "- Tidak ada";
 
       $("reportText").textContent =
 `LAPORAN TITIK KUMPUL COFFEE (${target})
