@@ -1002,8 +1002,16 @@ ${statusLine}`;
       if ($("modalBuyFromInput")) $("modalBuyFromInput").value = "";
       if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
       document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
-      
       $("orderModal").classList.remove("open");
+      const ordersTabBtn = document.querySelector('.nav button[data-tab="orders"]');
+      if (ordersTabBtn) {
+        ordersTabBtn.click();
+      } else {
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        if ($("tab-orders")) $("tab-orders").style.display = "block";
+        renderAllOrders();
+      }
     });
 
     // Inline POS flow controls
