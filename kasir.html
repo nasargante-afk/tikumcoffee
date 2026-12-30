@@ -102,6 +102,7 @@
       <div class="nav">
         <button id="openOrderModalBtn" type="button" class="primary" style="padding:7px 12px; font-size:13px;">Pesan</button>
         <button data-tab="orders" class="active">Daftar Pesanan</button>
+        <button data-tab="debts">Piutang</button>
         <button data-tab="history">Riwayat Penjualan</button>
         <button data-tab="loyalty">Daftar Pelanggan</button>
         <button data-tab="attendance">Absen</button>
@@ -255,6 +256,8 @@
             <input id="repNote" placeholder="Catatan shift / selisih (opsional)" />
             <button id="repSaveBtn" class="primary">Simpan Laporan</button>
             <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
+            <button id="repDownloadTxtBtn" type="button" class="ghost">Unduh TXT</button>
+            <button id="repDownloadCsvBtn" type="button" class="ghost">Unduh CSV</button>
             <button id="repResetBtn" type="button" class="danger">Reset Laporan</button>
           </div>
           <div id="repMsg" class="muted"></div>
@@ -378,6 +381,39 @@
       </section>
 
       
+      <section id="tab-debts" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <h2 style="margin:0;">Daftar Piutang Pelanggan</h2>
+              <div class="muted">Pelanggan yang belum lunas. Setelah dilunasi, otomatis masuk ke Riwayat Penjualan pada tanggal pelunasan.</div>
+            </div>
+            <div class="row" style="margin:0;">
+              <input id="debtSearch" placeholder="Cari nama pelanggan / meja..." style="max-width:260px;" />
+              <div class="kpi" style="padding:8px 12px;">
+                <div class="label">Total Piutang Aktif</div>
+                <div id="debtTotalVal" class="val" style="font-size:15px;">Rp 0</div>
+              </div>
+            </div>
+          </div>
+          <div id="debtMsg" class="muted" style="margin-bottom:8px;"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal Order</th>
+                <th>Meja</th>
+                <th>Pelanggan</th>
+                <th>Item</th>
+                <th>Total</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="debtsTabBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
       <section id="tab-history" class="tab-panel" style="display:none;">
         <div class="card">
           <div class="row" style="justify-content:space-between;">
@@ -404,8 +440,11 @@
                 <input id="historyDateFrom" type="date" style="max-width:160px;" />
                 <input id="historyDateTo" type="date" style="max-width:160px;" />
               </span>
+              <button id="historyDownloadBtn" type="button" class="ghost">Unduh CSV</button>
+              <button id="historyResetBtn" type="button" class="danger">Reset Riwayat</button>
             </div>
           </div>
+          <div id="historyMsg" class="muted" style="margin-bottom:8px;"></div>
           <div class="grid-kpi" style="margin-bottom:12px;">
             <div class="kpi"><div class="label">Total Transaksi</div><div id="histCount" class="val">0</div></div>
             <div class="kpi"><div class="label">Total Item Terjual</div><div id="histQty" class="val">0 pcs</div></div>
@@ -583,6 +622,7 @@ ${statusLine}`;
         if (btn.dataset.tab === "report") renderReportSection();
         if (btn.dataset.tab === "loyalty") renderLoyalty();
         if (btn.dataset.tab === "orders") renderAllOrders();
+        if (btn.dataset.tab === "debts") renderDebtsTab();
         if (btn.dataset.tab === "history") renderSalesHistory();
       });
     });
@@ -1323,6 +1363,53 @@ Pengeluaran: ${fmtRp(exp)}`;
       alert("Rekap laporan disalin.");
     });
 
+    function triggerFileDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $("repDownloadTxtBtn")?.addEventListener("click", () => {
+      const target = $("repDate").value || todayStr();
+      const text = $("reportText")?.textContent || "";
+      if (!text.trim()) {
+        $("repMsg").textContent = "Tidak ada teks laporan untuk diunduh.";
+        return;
+      }
+      triggerFileDownload(`laporan-kasir-${target}.txt`, text, "text/plain;charset=utf-8;");
+      $("repMsg").textContent = `Laporan TXT tanggal ${target} berhasil diunduh.`;
+    });
+
+    $("repDownloadCsvBtn")?.addEventListener("click", () => {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
+      if (!dayReports.length) {
+        $("repMsg").textContent = `Tidak ada laporan manual pada tanggal ${target} untuk diunduh.`;
+        return;
+      }
+      const headers = ["Tanggal", "Shift", "Pembuat", "Penjualan (pcs)", "Tunai (Rp)", "Non-Tunai (Rp)", "Catatan"];
+      const lines = [headers.map(csvEscape).join(",")];
+      for (const r of dayReports) {
+        lines.push([
+          r.date || toDateStr(r.createdAt),
+          r.shift || "-",
+          r.author || "-",
+          Number(r.totalSales || 0),
+          Number(r.cashAmount || 0),
+          Number(r.nonCashAmount || 0),
+          r.note || "-"
+        ].map(csvEscape).join(","));
+      }
+      triggerFileDownload(`laporan-kasir-${target}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+      $("repMsg").textContent = `Laporan CSV tanggal ${target} berhasil diunduh.`;
+    });
+
     $("repResetBtn").addEventListener("click", async () => {
       const target = $("repDate").value || todayStr();
       const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
@@ -1508,6 +1595,11 @@ Pengeluaran: ${fmtRp(exp)}`;
       return dateStr === target;
     }
 
+    function getOrderHistoryDateStr(o) {
+      if (o.status === "paid" && o.settledDate) return String(o.settledDate);
+      return toDateStr(o.settledAt || o.createdAt);
+    }
+
     function renderAllOrders() {
       const filter = $("orderFilterStatus")?.value || "all";
       const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
@@ -1560,15 +1652,15 @@ Pengeluaran: ${fmtRp(exp)}`;
       const dayOrders = orders.filter((o) => {
         if (o.status !== "paid" && o.status !== "debt") return false;
         if (filter !== "all" && o.status !== filter) return false;
-        return matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt));
+        return matchesHistoryPeriod(getOrderHistoryDateStr(o));
       });
 
       const sorted = [...dayOrders].sort((a, b) =>
         ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
       );
 
-      const allDayPaid = orders.filter((o) => o.status === "paid" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
-      const allDayDebt = orders.filter((o) => o.status === "debt" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
+      const allDayPaid = orders.filter((o) => o.status === "paid" && matchesHistoryPeriod(getOrderHistoryDateStr(o)));
+      const allDayDebt = orders.filter((o) => o.status === "debt" && matchesHistoryPeriod(getOrderHistoryDateStr(o)));
 
       const totalQty = sorted.reduce((sum, o) => sum + (o.items || []).reduce((s, i) => s + Number(i.qty || 0), 0), 0);
       const totalOmset = allDayPaid.reduce((sum, o) => sum + Number(o.total || 0), 0);
@@ -1600,12 +1692,150 @@ Pengeluaran: ${fmtRp(exp)}`;
         b.addEventListener("click", async () => {
           const id = b.dataset.histSettle;
           const ord = orders.find((x) => x.id === id);
-          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
-          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+          await settleOrderToPaid(id, false);
         });
       });
     }
 
+    function getFilteredHistoryOrders() {
+      const filter = $("historyFilterStatus")?.value || "all";
+      const dayOrders = orders.filter((o) => {
+        if (o.status !== "paid" && o.status !== "debt") return false;
+        if (filter !== "all" && o.status !== filter) return false;
+        return matchesHistoryPeriod(getOrderHistoryDateStr(o));
+      });
+      return [...dayOrders].sort((a, b) =>
+        ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
+      );
+    }
+
+    function getHistoryPeriodLabel() {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if (mode === "month") return $("historyMonth")?.value || todayStr().slice(0, 7);
+      if (mode === "year") return String($("historyYear")?.value || todayStr().slice(0, 4)).trim();
+      if (mode === "custom") {
+        const from = $("historyDateFrom")?.value || "awal";
+        const to = $("historyDateTo")?.value || "akhir";
+        return `${from}_sd_${to}`;
+      }
+      return $("historyDate")?.value || todayStr();
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? "");
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    $("historyDownloadBtn")?.addEventListener("click", () => {
+      const rows = getFilteredHistoryOrders();
+      if (!rows.length) {
+        if ($("historyMsg")) $("historyMsg").textContent = "Tidak ada data riwayat penjualan pada filter ini untuk diunduh.";
+        return;
+      }
+      const headers = ["Waktu", "Meja", "Pelanggan", "Status", "Metode", "Item", "Total"];
+      const lines = [headers.map(csvEscape).join(",")];
+      for (const o of rows) {
+        const statusLabel = o.status === "debt" ? "Piutang" : "Lunas";
+        const itemsText = (o.items || []).map((i) => `${i.name} x${i.qty}`).join("; ");
+        lines.push([
+          toTimeStr(o.settledAt || o.createdAt),
+          o.table || "-",
+          o.customerName || "-",
+          statusLabel,
+          o.paymentMethod || "Cash",
+          itemsText || "-",
+          Number(o.total || 0)
+        ].map(csvEscape).join(","));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filter = $("historyFilterStatus")?.value || "all";
+      a.href = url;
+      a.download = `riwayat-penjualan-${filter}-${getHistoryPeriodLabel()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      if ($("historyMsg")) $("historyMsg").textContent = `Berhasil mengunduh ${rows.length} baris riwayat penjualan (CSV).`;
+    });
+
+    $("historyResetBtn")?.addEventListener("click", async () => {
+      const rows = getFilteredHistoryOrders();
+      if (!rows.length) {
+        if ($("historyMsg")) $("historyMsg").textContent = "Tidak ada riwayat penjualan pada filter ini untuk direset.";
+        return;
+      }
+      const label = getHistoryPeriodLabel();
+      const ok = confirm(`Yakin ingin mereset (menghapus) ${rows.length} data riwayat penjualan untuk periode ${label}? Tindakan ini tidak bisa dibatalkan.`);
+      if (!ok) return;
+      for (const o of rows) {
+        await deleteDoc(doc(db, "orders", o.id));
+      }
+      if ($("historyMsg")) $("historyMsg").textContent = `Berhasil mereset ${rows.length} data riwayat penjualan (${label}).`;
+    });
+
+    async function settleOrderToPaid(id, deductStock = false) {
+      const ord = orders.find((x) => x.id === id);
+      const settledDate = todayStr();
+      await updateDoc(doc(db, "orders", id), {
+        status: "paid",
+        settledAt: serverTimestamp(),
+        settledDate
+      });
+      if (deductStock && ord) await deductRecipeStock(ord.items);
+      if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+      if ($("historyDate")) $("historyDate").value = settledDate;
+      if ($("historyPeriodMode")) $("historyPeriodMode").value = "day";
+      syncHistoryPeriodInputs();
+      if ($("debtMsg")) $("debtMsg").textContent = `Pesanan ${ord?.customerName || "-"} dilunasi & masuk Riwayat Penjualan (${settledDate}).`;
+    }
+
+    function renderDebtsTab() {
+      const body = $("debtsTabBody");
+      if (!body) return;
+      const q = ($("debtSearch")?.value || "").trim().toLowerCase();
+      const debtOrders = orders
+        .filter((o) => o.status === "debt")
+        .filter((o) => {
+          if (!q) return true;
+          return String(o.customerName || "").toLowerCase().includes(q)
+            || String(o.table || "").toLowerCase().includes(q)
+            || (o.items || []).some((i) => String(i.name || "").toLowerCase().includes(q));
+        })
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+      const totalDebt = debtOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      if ($("debtTotalVal")) $("debtTotalVal").textContent = fmtRp(totalDebt);
+
+      body.innerHTML = debtOrders.map((o) => `
+        <tr>
+          <td>${toTimeStr(o.createdAt)}</td>
+          <td>${o.table || "-"}</td>
+          <td><strong>${o.customerName || "-"}</strong></td>
+          <td>${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ") || "-"}</td>
+          <td><strong>${fmtRp(o.total || 0)}</strong></td>
+          <td>
+            <div class="row" style="margin:0; gap:6px;">
+              <button class="primary" data-debt-settle="${o.id}">Lunasi</button>
+              <button class="danger" data-debt-del="${o.id}">Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `).join("") || '<tr><td colspan="6" class="muted">Tidak ada piutang pelanggan aktif.</td></tr>';
+
+      body.querySelectorAll("[data-debt-settle]").forEach((b) => {
+        b.addEventListener("click", () => settleOrderToPaid(b.dataset.debtSettle, false));
+      });
+      body.querySelectorAll("[data-debt-del]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!confirm("Hapus data piutang ini?")) return;
+          await deleteDoc(doc(db, "orders", b.dataset.debtDel));
+        });
+      });
+    }
+
+    $("debtSearch")?.addEventListener("input", renderDebtsTab);
     $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
     $("historyPeriodMode")?.addEventListener("change", () => { syncHistoryPeriodInputs(); renderSalesHistory(); });
     $("historyDate")?.addEventListener("change", renderSalesHistory);
@@ -1620,7 +1850,7 @@ Pengeluaran: ${fmtRp(exp)}`;
         menuItems = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.active !== false);
         renderMenuGrid();
       });
-      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderAllOrders(); renderSalesHistory(); });
+      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderAllOrders(); renderDebtsTab(); renderSalesHistory(); });
       onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReportSection(); });
       onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
       onSnapshot(collection(db, "manualReports"), (snap) => { manualReports = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderReportSection(); });
