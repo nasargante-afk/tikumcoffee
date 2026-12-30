@@ -3,44 +3,1763 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Titik Kumpul Coffee</title>
+  <title>Kasir Operasional — Titik Kumpul Coffee</title>
   <link rel="icon" href="icon-192.png" />
   <style>
-    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; }
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b87a14; --danger:#a6332c; --soft:#fcfbf8; }
     * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:grid; place-items:center; padding:20px; }
-    .wrap { width:100%; max-width:760px; }
-    h1 { margin:0 0 6px; font-size:26px; }
-    p { margin:0 0 18px; color:var(--muted); }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
-    .card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; transition:transform .12s, border-color .12s; }
-    .card:hover { transform:translateY(-2px); border-color:var(--accent); }
-    .title { font-weight:700; font-size:17px; margin-bottom:6px; }
-    .desc { font-size:13px; color:var(--muted); line-height:1.45; }
-    .tag { display:inline-block; margin-top:12px; font-size:12px; font-weight:600; color:var(--accent); }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    body.nav-only header { position:static; min-height:calc(100vh - 32px); flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:18px; background:transparent; border-bottom:0; }
+    body.nav-only .nav { flex-direction:column; width:100%; max-width:340px; gap:10px; }
+    body.nav-only .nav button, body.nav-only .nav .link-btn { width:100%; text-align:center; padding:13px 16px; font-size:15px; border-radius:10px; }
+    body.nav-only main { display:none; }
+    .brand { font-weight:700; font-size:17px; }
+    .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .nav button, .link-btn, a.wa-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; display:inline-block; }
+    .nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    a.wa-btn { background:#1b7a4b; color:#fff; border-color:#1b7a4b; font-weight:600; }
+    main { max-width:1180px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+    h2 { margin:0 0 12px; font-size:18px; }
+    h3 { margin:0 0 10px; font-size:15px; }
+    .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
+    input, select { border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; background:#fff; flex:1; min-width:130px; }
+    button.primary { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:600; }
+    button.warn { background:var(--warn); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.danger { background:var(--danger); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    .step-btn { width:32px; height:32px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-weight:700; font-size:16px; cursor:pointer; }
+    .step-btn.plus { background:#eef6f1; border-color:var(--accent); color:var(--accent); }
+    .step-btn.minus { background:#fdf1f0; border-color:var(--danger); color:var(--danger); }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:middle; }
+    .muted { color:var(--muted); font-size:13px; }
+    .auth-box { max-width:360px; margin:60px auto; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
+    .grid-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+    .kpi { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--soft); }
+    .kpi .label { font-size:12px; color:var(--muted); }
+    .kpi .val { font-size:19px; font-weight:700; margin-top:4px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef3f0; color:var(--accent); font-weight:600; }
+    .badge.debt { background:#fdf3e2; color:var(--warn); }
+    .badge.ready { background:#e3f5ec; color:#15693f; }
+    .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; margin-bottom:12px; }
+    .menu-tile { border:1px solid var(--line); border-radius:10px; padding:11px; background:var(--soft); text-align:left; cursor:pointer; transition:border-color .12s, transform .12s; display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
+    .menu-tile:hover { border-color:var(--accent); transform:translateY(-1px); }
+    .menu-tile .cat { font-size:11px; color:var(--muted); }
+    .menu-tile .name { font-weight:700; font-size:14px; line-height:1.25; }
+    .menu-tile .price { font-size:13px; color:var(--accent); font-weight:600; }
+    .summary-line { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; }
+    .cat-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+    .cat-pill { border:1px solid var(--line); background:#fff; color:var(--ink); padding:6px 11px; border-radius:999px; cursor:pointer; font-size:12px; font-weight:600; }
+    .cat-pill.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .menu-tile-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; }
+    .add-menu-btn { background:var(--accent); color:#fff; border:0; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; }
+    .flow-card { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--soft); margin-top:10px; }
+    .flow-step { font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+    .method-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin:8px 0; }
+    .method-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:10px; border-radius:9px; cursor:pointer; font-weight:600; font-size:13px; text-align:center; }
+    .method-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal-box { background:#fff; border:1px solid var(--line); border-radius:14px; max-width:780px; width:100%; max-height:90vh; overflow:auto; padding:18px; }
+
+    .receipt-box { border:1px dashed var(--line); border-radius:12px; padding:16px; background:#fffdf9; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; line-height:1.5; max-width:440px; margin:0 auto; }
+    .receipt-head { text-align:center; border-bottom:1px dashed var(--line); padding-bottom:10px; margin-bottom:10px; }
+    .receipt-row { display:flex; justify-content:space-between; gap:8px; margin:3px 0; }
+    .receipt-total { border-top:1px dashed var(--line); margin-top:8px; padding-top:8px; font-weight:700; font-size:15px; }
+    @media print {
+      body * { visibility:hidden; }
+      #receiptPrintArea, #receiptPrintArea * { visibility:visible; }
+      #receiptPrintArea { position:fixed; left:0; top:0; width:100%; border:0; max-width:none; }
+    }
+
+    .cat-group { margin-bottom:14px; }
+    .cat-group-title { font-size:13px; font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:4px; margin:0 0 8px; }
+
+    .modal-bottom-bar { position:sticky; bottom:-18px; background:#fff; border-top:1px solid var(--line); padding:12px 0 4px; margin-top:12px; display:none; z-index:5; }
+    .modal-bottom-inner { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--soft); border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
+
+    pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>Titik Kumpul Coffee</h1>
-    <p>Pilih portal sesuai kebutuhan operasional.</p>
-    <div class="grid">
-      <a class="card" href="order.html?meja=01">
-        <div class="title">Pemesanan</div>
-        <div class="desc">Menu mandiri pelanggan, varian, dan pemesanan berbasis QR meja.</div>
-        <div class="tag">Buka Order →</div>
-      </a>
-      <a class="card" href="kasir.html">
-        <div class="title">Kasir Operasional</div>
-        <div class="desc">Antrean, input pesanan manual, absen, laporan harian, dan pengeluaran.</div>
-        <div class="tag">Masuk Kasir →</div>
-      </a>
-      <a class="card" href="owner.html">
-        <div class="title">Portal Owner</div>
-        <div class="desc">Dashboard, kalkulator HPP, daftar bahan, produk, dan cetak QR meja.</div>
-        <div class="tag">Masuk Owner →</div>
-      </a>
+  <div id="authGate" class="card auth-box">
+    <h2>PIN Kasir</h2>
+    <p class="muted">Masukkan PIN operasional untuk membuka kasir.</p>
+    <div class="row">
+      <input id="pinInput" type="password" placeholder="PIN Kasir" autocomplete="off" />
+      <button id="pinBtn" class="primary">Masuk</button>
+    </div>
+    <div id="pinMsg" class="muted"></div>
+  </div>
+
+  <div id="app" style="display:none;">
+    <header>
+      <div class="brand">Titik Kumpul — Kasir Operasional</div>
+      <div class="nav">
+        <button id="openOrderModalBtn" type="button" class="primary" style="padding:7px 12px; font-size:13px;">Pesan</button>
+        <button data-tab="orders" class="active">Daftar Pesanan</button>
+        <button data-tab="history">Riwayat Penjualan</button>
+        <button data-tab="loyalty">Daftar Pelanggan</button>
+        <button data-tab="attendance">Absen</button>
+        <button data-tab="report">Laporan</button>
+        <button data-tab="expenses">Daftar Pengeluaran</button>
+        <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
+        <a class="link-btn" href="owner.html" style="display:none;">Owner</a>
+      </div>
+    </header>
+
+    <main>
+      
+      <section id="tab-pos" class="tab-panel" style="display:none;">
+        <div class="grid-2">
+          <div>
+            <div class="card">
+              <h2>Antrean Pesanan (Real-Time)</h2>
+              <div id="queueList" class="muted">Memuat antrean...</div>
+            </div>
+            <div class="card">
+              <h2>Daftar Piutang (Belum Lunas)</h2>
+              <div id="debtList" class="muted">Memuat piutang...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Input Pesanan Manual (POS)</h2>
+            <div class="row">
+              <input id="posMenuSearch" placeholder="Cari menu..." />
+            </div>
+            <div id="posCategoryPills" class="cat-pills"></div>
+            <div id="posMenuGrid" class="menu-grid">
+              <div class="muted">Memuat menu...</div>
+            </div>
+
+            <div id="posFlowBox" class="flow-card" style="display:none;">
+              <div class="flow-step">Alur Pemesanan</div>
+              <div id="posBuyFromRow" class="row" style="margin-bottom:8px;">
+                <button type="button" id="posBuyFromBtn" class="ghost">Beli Dari: <span id="posBuyFromLabel">Pilih Meja / Takeaway</span></button>
+                <input id="posBuyFromInput" placeholder="Ketik meja/sumber (cth: Meja 01, Bar, WA)" style="display:none; max-width:240px;" />
+              </div>
+
+              <div id="posMethodPanel" style="display:none;">
+                <div class="muted" style="margin-bottom:4px;">Pilih Metode Pemesanan:</div>
+                <div class="method-grid">
+                  <button type="button" class="method-btn" data-flow-method="direct_pay">Bayar Langsung</button>
+                  <button type="button" class="method-btn" data-flow-method="create_order">Tambah Pesanan</button>
+                  <button type="button" class="method-btn" data-flow-method="debt">Piutang</button>
+                  <button type="button" class="method-btn" data-flow-method="merge_order">Gabung Pesanan</button>
+                </div>
+
+                <div id="posMergePicker" style="display:none; margin-bottom:8px;">
+                  <select id="posMergeTarget">
+                    <option value="">-- Pilih pesanan aktif untuk digabung --</option>
+                  </select>
+                </div>
+
+                <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+                  <button type="button" id="posNextBtn" class="primary" disabled>Selanjutnya</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="posCart" class="muted">Belum ada item.</div>
+
+            <div class="row" style="margin-top:10px;">
+              <input id="posTable" placeholder="Meja / Takeaway (cth: 01, Bar)" />
+              <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
+            </div>
+            <div class="row">
+              <input id="posLoyaltyInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" />
+              <select id="posLoyaltySelect" style="display:none;">
+                <option value="">-- Tanpa Loyalty Card --</option>
+              </select>
+              <select id="posMethod" style="max-width:150px;">
+                <option value="Cash">Cash</option>
+                <option value="QRIS">QRIS</option>
+                <option value="Transfer">Transfer</option>
+              </select>
+            </div>
+            <div class="row">
+              <select id="posDiscountType" style="max-width:120px;">
+                <option value="rp">Diskon Rp</option>
+                <option value="pct">Diskon %</option>
+              </select>
+              <input id="posDiscountVal" type="number" min="0" step="any" placeholder="Nilai diskon (cth: 5000 atau 10)" />
+            </div>
+            <div class="row">
+              <input id="posNote" placeholder="Catatan (cth: less sugar, es dikit)" />
+            </div>
+
+            <div style="margin:8px 0 10px; padding-top:8px; border-top:1px solid var(--line);">
+              <div class="summary-line"><span>Subtotal</span><strong id="posSubtotal">Rp 0</strong></div>
+              <div class="summary-line"><span>Diskon</span><span id="posDiscountAmt">Rp 0</span></div>
+              <div class="summary-line" style="font-size:16px;"><strong>Total Bayar</strong><strong id="posTotal">Rp 0</strong></div>
+            </div>
+
+            <div class="row" style="justify-content:flex-end;">
+              <button id="posPayBtn" class="primary">Bayar Lunas</button>
+              <button id="posDebtBtn" class="warn">Catat Piutang</button>
+            </div>
+            <div id="posMsg" class="muted" style="margin-top:6px;"></div>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="tab-attendance" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Absen Kasir / Barista</h2>
+          <div class="row">
+            <input id="attName" placeholder="Nama staf" />
+            <select id="attShift" style="max-width:180px;">
+              <option value="Shift Pagi">Shift Pagi</option>
+              <option value="Shift Sore">Shift Sore</option>
+              <option value="Long Shift">Long Shift</option>
+            </select>
+            <input id="attNote" placeholder="Catatan (opsional)" />
+            <button id="attSubmitBtn" class="primary">Catat Absen</button>
+          </div>
+          <div id="attMsg" class="muted"></div>
+        </div>
+        <div class="card">
+          <h3>Riwayat Absen Terbaru</h3>
+          <table>
+            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Catatan</th></tr></thead>
+            <tbody id="attBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-report" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Input Laporan Manual Kasir</h2>
+          <div class="row">
+            <input id="repAuthor" placeholder="Nama Pembuat Laporan" />
+            <input id="repDate" type="date" style="max-width:175px;" />
+            <select id="repShift" style="max-width:170px;">
+              <option value="Shift Pagi">Shift Pagi</option>
+              <option value="Shift Sore">Shift Sore</option>
+              <option value="Long Shift">Long Shift</option>
+            </select>
+          </div>
+          <div class="row">
+            <input id="repSalesTotal" type="number" min="0" placeholder="Jumlah Penjualan (pcs)" />
+            <input id="repCash" type="number" min="0" placeholder="Pembayaran Tunai (Rp)" />
+            <input id="repNonCash" type="number" min="0" placeholder="Pembayaran Non-Tunai (Rp)" />
+          </div>
+          <div class="row">
+            <input id="repNote" placeholder="Catatan shift / selisih (opsional)" />
+            <button id="repSaveBtn" class="primary">Simpan Laporan</button>
+            <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
+            <button id="repDownloadTxtBtn" type="button" class="ghost">Unduh TXT</button>
+            <button id="repDownloadCsvBtn" type="button" class="ghost">Unduh CSV</button>
+            <button id="repResetBtn" type="button" class="danger">Reset Laporan</button>
+          </div>
+          <div id="repMsg" class="muted"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid-kpi" style="margin-bottom:12px;">
+            <div class="kpi"><div class="label">Jumlah Penjualan (pcs)</div><div id="repSumSales" class="val">0 pcs</div></div>
+            <div class="kpi"><div class="label">Pembayaran Tunai</div><div id="repSumCash" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pembayaran Non-Tunai</div><div id="repSumNonCash" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pengeluaran Tanggal Ini</div><div id="repSumExp" class="val">Rp 0</div></div>
+          </div>
+          <pre id="reportText" class="report-box"></pre>
+        </div>
+
+        <div class="card">
+          <h3>Daftar Laporan Manual Tersimpan</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Shift</th>
+                <th>Pembuat</th>
+                <th>Penjualan</th>
+                <th>Tunai</th>
+                <th>Non-Tunai</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="repBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-expenses" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Daftar Pengeluaran</h2>
+          <div class="row">
+            <input id="expTitle" placeholder="Keperluan (cth: Es batu, Gas, Susu)" />
+            <input id="expCategory" placeholder="Kategori (cth: Operasional)" />
+            <input id="expAmount" type="number" min="0" placeholder="Nominal (Rp)" />
+            <select id="expMethod" style="max-width:140px;">
+              <option value="Cash">Cash</option>
+              <option value="QRIS">QRIS</option>
+              <option value="Transfer">Transfer</option>
+            </select>
+            <button id="expSaveBtn" class="primary">Simpan</button>
+          </div>
+          <table>
+            <thead><tr><th>Tanggal</th><th>Keperluan</th><th>Kategori</th><th>Metode</th><th>Nominal</th><th>Aksi</th></tr></thead>
+            <tbody id="expBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-loyalty" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Daftar Pelanggan Loyalty Card</h2>
+          <p class="muted">Aturan aktif: <strong>Tanpa minimal transaksi</strong> • Target <strong>10 stempel</strong> = <strong>Gratis 1 Menu (bebas memilih)</strong>. Tombol <strong>+</strong> / <strong>-</strong> untuk koreksi manual jika diperlukan.</p>
+          <div class="row">
+            <input id="custName" placeholder="Nama pelanggan" />
+            <input id="custPhone" placeholder="No. WA (cth: 0812... atau 62812...)" />
+            <label class="muted" style="display:flex; align-items:center; gap:5px;">
+              <input id="custConsent" type="checkbox" checked style="min-width:auto; flex:0;" /> Izin WA
+            </label>
+            <button id="custAddBtn" class="primary">Daftar Pelanggan</button>
+          </div>
+          <div id="custMsg" class="muted"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h3 style="margin:0;">Pencarian &amp; Progres Stempel</h3>
+            <input id="custSearch" placeholder="Cari nama atau nomor WA..." style="max-width:300px;" />
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Pelanggan</th>
+                <th>No. WA</th>
+                <th>Stempel</th>
+                <th>Transaksi</th>
+                <th>Status Hadiah</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="loyaltyBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-orders" class="tab-panel">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2 style="margin:0;">Daftar Pesanan</h2>
+            <select id="orderFilterStatus" style="max-width:200px;">
+              <option value="all">Semua Status</option>
+              <option value="pending">Antrean (Pending)</option>
+              <option value="debt">Piutang</option>
+              <option value="paid">Lunas</option>
+            </select>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Meja</th>
+                <th>Pelanggan</th>
+                <th>Item</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="allOrdersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-history" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <h2 style="margin:0;">Riwayat Penjualan (Lunas / Piutang)</h2>
+              <div class="muted">Mencakup transaksi lunas dan piutang (pelanggan lupa bayar / belum ada uang).</div>
+            </div>
+            <div class="row" style="margin:0;">
+              <select id="historyFilterStatus" style="max-width:160px;">
+                <option value="all">Lunas &amp; Piutang</option>
+                <option value="paid">Lunas saja</option>
+                <option value="debt">Piutang saja</option>
+              </select>
+              <select id="historyPeriodMode" style="max-width:155px;">
+                <option value="day">Hari</option>
+                <option value="month">Bulan</option>
+                <option value="year">Tahun</option>
+                <option value="custom">Custom Tanggal</option>
+              </select>
+              <input id="historyDate" type="date" style="max-width:175px;" />
+              <input id="historyMonth" type="month" style="max-width:175px; display:none;" />
+              <input id="historyYear" type="number" min="2020" max="2099" placeholder="Tahun (cth: 2026)" style="max-width:130px; display:none;" />
+              <span id="historyCustomRange" class="row" style="margin:0; display:none;">
+                <input id="historyDateFrom" type="date" style="max-width:160px;" />
+                <input id="historyDateTo" type="date" style="max-width:160px;" />
+              </span>
+              <button id="historyDownloadBtn" type="button" class="ghost">Unduh CSV</button>
+              <button id="historyResetBtn" type="button" class="danger">Reset Riwayat</button>
+            </div>
+          </div>
+          <div id="historyMsg" class="muted" style="margin-bottom:8px;"></div>
+          <div class="grid-kpi" style="margin-bottom:12px;">
+            <div class="kpi"><div class="label">Total Transaksi</div><div id="histCount" class="val">0</div></div>
+            <div class="kpi"><div class="label">Total Item Terjual</div><div id="histQty" class="val">0 pcs</div></div>
+            <div class="kpi"><div class="label">Omset Lunas</div><div id="histOmset" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Piutang Tertahan</div><div id="histDebt" class="val">Rp 0</div></div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Meja</th>
+                <th>Pelanggan</th>
+                <th>Status</th>
+                <th>Metode</th>
+                <th>Item</th>
+                <th>Total</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+  <div id="orderModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">Menu Pesan</h2>
+          <div class="muted" style="display:none;">Pilih kategori, klik <strong>Tambahkan</strong>, lalu atur <strong>Beli Dari</strong> &amp; metode pemesanan.</div>
+        </div>
+        <button type="button" id="closeOrderModalBtn" class="ghost">Tutup</button>
+      </div>
+
+      <div class="row">
+        <input id="modalMenuSearch" placeholder="Cari menu di modal..." />
+      </div>
+      <div id="modalCategoryPills" class="cat-pills"></div>
+      <div id="modalMenuGrid" class="menu-grid"></div>
+
+      <div id="modalBottomBar" class="modal-bottom-bar">
+        <div class="modal-bottom-inner">
+          <div style="flex:1; min-width:220px;">
+            <strong id="modalCartSummary">Keranjang (0 item)</strong>
+            <div id="modalCart" class="muted" style="margin-top:4px;"></div>
+          </div>
+          <button type="button" id="modalBuyBtn" class="primary" style="padding:11px 18px; font-size:14px;">Beli</button>
+        </div>
+      </div>
+
+      <div id="modalFlowBox" class="flow-card" style="display:none;">
+        <div class="flow-step">Metode Pemesanan</div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
+          <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
+          <input id="modalMemberInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" style="max-width:240px;" />
+            <datalist id="loyaltyMemberList"></datalist>
+        </div>
+        <div class="method-grid">
+          <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
+          <button type="button" class="method-btn" data-modal-method="create_order">Tambah Pesanan</button>
+          <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
+          <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
+        </div>
+        <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
+          <select id="modalMergeTarget">
+            <option value="">-- Pilih pesanan aktif untuk digabung --</option>
+          </select>
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+          <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya (Cetak Struk)</button>
+        </div>
+      </div>
+
+      <div id="modalReceiptStep" class="flow-card" style="display:none;">
+        <div class="flow-step">Struk Pemesanan (Finishing)</div>
+        <div id="receiptPrintArea" class="receipt-box"></div>
+        <div class="row" style="justify-content:flex-end; margin-top:12px; margin-bottom:0;">
+          <button type="button" id="receiptPrintBtn" class="ghost">Cetak / Print</button>
+          <button type="button" id="receiptFinishBtn" class="primary">Selesai</button>
+        </div>
+      </div>
+      <div id="modalMsg" class="muted" style="margin-top:8px;"></div>
     </div>
   </div>
+
+  <script type="module">
+    import { db, fmtRp } from "./js/firebase-config.js";
+    import {
+      collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment, runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const $ = (id) => document.getElementById(id);
+    const TARGET_STAMPS = 10;
+
+    let cashierPin = "1234";
+    let menuItems = [];
+    let orders = [];
+    let expenses = [];
+    let attendance = [];
+    let customers = [];
+    let manualReports = [];
+    let posCart = [];
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    $("repDate").value = todayStr();
+
+    function toDateStr(ts) {
+      if (!ts) return todayStr();
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function toTimeStr(ts) {
+      if (!ts) return "-";
+      const d = ts.toDate ? ts.toDate() : new Date(ts);
+      return d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+    }
+
+    function normalizeWaPhone(raw) {
+      let digits = String(raw || "").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+      if (!digits.startsWith("62") && digits.length >= 8) digits = "62" + digits;
+      return digits;
+    }
+
+    function buildWaStampUrl(customer) {
+      const phone = normalizeWaPhone(customer.phoneIntl);
+      const stamps = Number(customer.stamps || 0);
+      const target = Number(customer.targetStamps || TARGET_STAMPS);
+      const statusLine = stamps >= target
+        ? "Selamat! Reward Anda sudah TERSEDIA: Gratis 1 Menu (bebas memilih)."
+        : `Kurang ${Math.max(0, target - stamps)} stempel lagi menuju Gratis 1 Menu (bebas memilih).`;
+      const text =
+`Halo ${customer.name}! ☕
+Terima kasih sudah mampir ke Titik Kumpul Coffee.
+Progres Loyalty Card Anda: ${stamps}/${target} stempel.
+${statusLine}`;
+      return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : "";
+    }
+
+    async function loadPin() {
+      const snap = await getDoc(doc(db, "settings", "pins"));
+      if (snap.exists() && snap.data().cashier) cashierPin = String(snap.data().cashier);
+    }
+    loadPin();
+
+    $("pinBtn").addEventListener("click", async () => {
+      await loadPin();
+      if ($("pinInput").value.trim() === cashierPin) {
+        $("authGate").style.display = "none";
+        $("app").style.display = "block";
+        document.body.classList.add("nav-only");
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        startListeners();
+      } else {
+        $("pinMsg").textContent = "PIN Kasir salah.";
+      }
+    });
+
+    document.querySelectorAll(".nav button[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.body.classList.remove("nav-only");
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        $("tab-" + btn.dataset.tab).style.display = "block";
+        if (btn.dataset.tab === "report") renderReportSection();
+        if (btn.dataset.tab === "loyalty") renderLoyalty();
+        if (btn.dataset.tab === "orders") renderAllOrders();
+        if (btn.dataset.tab === "history") renderSalesHistory();
+      });
+    });
+
+    // Loyalty helpers
+    function countOrderItemsQty(items) {
+      if (!Array.isArray(items) || !items.length) return 1;
+      const total = items.reduce((s, it) => s + Math.max(0, Number(it?.qty || 0)), 0);
+      return total > 0 ? total : 1;
+    }
+
+    async function awardLoyaltyStamp(orderId, customerId, actor = "kasir") {
+      if (!customerId || !orderId) return;
+      const orderRef = doc(db, "orders", orderId);
+      const custRef = doc(db, "customers", customerId);
+
+      await runTransaction(db, async (tx) => {
+        const [oSnap, cSnap] = await Promise.all([tx.get(orderRef), tx.get(custRef)]);
+        if (!oSnap.exists() || !cSnap.exists()) return;
+        const oData = oSnap.data();
+        if (oData.status !== "paid" || oData.loyaltyStamped === true) return;
+
+        const stampQty = countOrderItemsQty(oData.items);
+        const cData = cSnap.data();
+        const target = Number(cData.targetStamps || TARGET_STAMPS);
+        const nextStamps = Number(cData.stamps || 0) + stampQty;
+
+        tx.update(orderRef, { loyaltyStamped: true, loyaltyStampQty: stampQty, customerId });
+        tx.update(custRef, {
+          stamps: nextStamps,
+          totalOrders: Number(cData.totalOrders || 0) + 1,
+          rewardAvailable: nextStamps >= target,
+          lastStampAt: serverTimestamp()
+        });
+
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId, type: "earn", delta: stampQty,
+          note: `Stempel otomatis (${stampQty} produk dibayar)`, actor, createdAt: serverTimestamp()
+        });
+      });
+    }
+
+    async function adjustStampManual(customerId, delta, actor = "kasir") {
+      const custRef = doc(db, "customers", customerId);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(custRef);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const target = Number(d.targetStamps || TARGET_STAMPS);
+        const current = Number(d.stamps || 0);
+        const nextStamps = Math.max(0, current + delta);
+        const actualDelta = nextStamps - current;
+        if (actualDelta === 0) return;
+
+        tx.update(custRef, {
+          stamps: nextStamps,
+          rewardAvailable: nextStamps >= target,
+          lastStampAt: serverTimestamp()
+        });
+
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId: null,
+          type: actualDelta > 0 ? "manual_add" : "manual_sub",
+          delta: actualDelta,
+          note: actualDelta > 0 ? "Tambah stempel manual (+)" : "Kurangi stempel manual (-)",
+          actor, createdAt: serverTimestamp()
+        });
+      });
+    }
+
+    async function redeemReward(customerId, chosenMenuName, actor = "kasir") {
+      const custRef = doc(db, "customers", customerId);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(custRef);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const target = Number(d.targetStamps || TARGET_STAMPS);
+        const current = Number(d.stamps || 0);
+        if (current < target) throw new Error("Stempel belum mencapai 10.");
+        const nextStamps = current - target;
+        tx.update(custRef, {
+          stamps: nextStamps,
+          rewardAvailable: nextStamps >= target,
+          lastRedeemedAt: serverTimestamp()
+        });
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId: null, type: "redeem", delta: -target,
+          note: `Tukar reward: Gratis ${chosenMenuName || "1 menu bebas memilih"}`, actor, createdAt: serverTimestamp()
+        });
+      });
+    }
+
+    // Menu kotak & Diskon (Rp / %)
+    function calcTotals() {
+      const subtotal = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      const discType = $("posDiscountType").value;
+      const discVal = Math.max(0, Number($("posDiscountVal").value || 0));
+      let discount = 0;
+      if (discType === "pct") discount = Math.min(subtotal, Math.round(subtotal * (Math.min(100, discVal) / 100)));
+      else discount = Math.min(subtotal, discVal);
+      const total = Math.max(0, subtotal - discount);
+      return { subtotal, discount, total, discType, discVal };
+    }
+
+    function renderPosCart() {
+      const box = $("posCart");
+      if (!posCart.length) {
+        box.innerHTML = '<div class="muted">Belum ada item.</div>';
+      } else {
+        box.innerHTML = "";
+        posCart.forEach((it, i) => {
+          const sub = Number(it.price || 0) * Number(it.qty || 1);
+          const row = document.createElement("div");
+          row.className = "cart-item";
+          row.innerHTML = `
+            <span>${it.name} (${fmtRp(sub)})</span>
+            <div class="row" style="margin:0; gap:4px;">
+              <button type="button" class="step-btn minus" data-dec="${i}" title="Kurangi qty">-</button>
+              <strong>${it.qty}</strong>
+              <button type="button" class="step-btn plus" data-inc="${i}" title="Tambah qty">+</button>
+              <button type="button" class="ghost" data-rm="${i}" title="Hapus item">x</button>
+            </div>`;
+          box.appendChild(row);
+        });
+        box.querySelectorAll("[data-dec]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const idx = Number(b.dataset.dec);
+            if (posCart[idx].qty > 1) posCart[idx].qty -= 1;
+            else posCart.splice(idx, 1);
+            renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+          });
+        });
+        box.querySelectorAll("[data-inc]").forEach((b) => {
+          b.addEventListener("click", () => {
+            posCart[Number(b.dataset.inc)].qty += 1;
+            renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+          });
+        });
+        box.querySelectorAll("[data-rm]").forEach((b) => {
+          b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal"); });
+        });
+      }
+      const { subtotal, discount, total } = calcTotals();
+      $("posSubtotal").textContent = fmtRp(subtotal);
+      $("posDiscountAmt").textContent = "- " + fmtRp(discount);
+      $("posTotal").textContent = fmtRp(total);
+    }
+
+
+    const CATEGORIES = [
+      { key: "all", label: "Semua" },
+      { key: "kopi_klasik", label: "Kopi Klasik" },
+      { key: "es_kopi", label: "Es Kopi" },
+      { key: "non_kopi_tea", label: "Non Kopi & Tea" },
+      { key: "snack", label: "Snack" },
+      { key: "lainnya", label: "Lainnya" }
+    ];
+
+    let activeCat = "all";
+    let modalCat = "all";
+    let posFlowMethod = "";
+    let modalFlowMethod = "";
+
+    function detectCategoryKey(m) {
+      const raw = String(m.category || "").toLowerCase().trim();
+      const name = String(m.name || "").toLowerCase().trim();
+      const hay = `${raw} ${name}`;
+      if (hay.includes("es kopi") || hay.includes("ice coffee") || hay.includes("iced")) return "es_kopi";
+      if (hay.includes("kopi klasik") || hay.includes("klasik") || hay.includes("espresso") || hay.includes("tubruk") || hay.includes("v60") || hay.includes("kopi")) return "kopi_klasik";
+      if (hay.includes("non kopi") || hay.includes("non-kopi") || hay.includes("tea") || hay.includes("teh") || hay.includes("matcha") || hay.includes("coklat") || hay.includes("susu")) return "non_kopi_tea";
+      if (hay.includes("snack") || hay.includes("goreng") || hay.includes("roti") || hay.includes("kentang") || hay.includes("cemilan")) return "snack";
+      return "lainnya";
+    }
+
+    function renderCategoryPills(containerId, currentKey, onPick) {
+      const box = $(containerId);
+      if (!box) return;
+      box.innerHTML = CATEGORIES.map((c) =>
+        `<button type="button" class="cat-pill ${currentKey === c.key ? "active" : ""}" data-cat="${c.key}">${c.label}</button>`
+      ).join("");
+      box.querySelectorAll("[data-cat]").forEach((b) => {
+        b.addEventListener("click", () => onPick(b.dataset.cat));
+      });
+    }
+
+    function refreshMergeOptions(selectId) {
+      const sel = $(selectId);
+      if (!sel) return;
+      const activeOrders = orders.filter((o) => o.status === "pending" || o.status === "debt");
+      sel.innerHTML = '<option value="">-- Pilih pesanan aktif untuk digabung --</option>' +
+        activeOrders.map((o) => `<option value="${o.id}">Meja ${o.table || "-"} • ${o.customerName || "-"} (${fmtRp(o.total || 0)})</option>`).join("");
+    }
+
+    function syncFlowVisibility(prefix) {
+      const hasItems = posCart.length > 0;
+      if (prefix === "pos") {
+        const flowBox = $("posFlowBox");
+        if (flowBox) flowBox.style.display = hasItems ? "block" : "none";
+        const nextBtn = $("posNextBtn");
+        if (nextBtn) nextBtn.disabled = !posFlowMethod;
+        return;
+      }
+      if (!hasItems) {
+        if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
+        if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+        modalFlowMethod = "";
+        document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      }
+      const nextBtn = $("modalNextBtn");
+      if (nextBtn) nextBtn.disabled = !modalFlowMethod;
+    }
+
+    function addMenuToCart(menuId, prefix = "pos") {
+      const m = menuItems.find((x) => x.id === menuId);
+      if (!m) return;
+      const existing = posCart.find((x) => x.id === m.id);
+      if (existing) existing.qty += 1;
+      else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty: 1, recipe: m.recipe || [] });
+      renderPosCart();
+      renderModalCart();
+      syncFlowVisibility("pos");
+      syncFlowVisibility("modal");
+    }
+
+    function renderModalCart() {
+      const box = $("modalCart");
+      const bar = $("modalBottomBar");
+      const summary = $("modalCartSummary");
+      if (!box) return;
+      if (!posCart.length) {
+        if (bar) bar.style.display = "none";
+        box.innerHTML = "";
+        return;
+      }
+      if (bar) bar.style.display = "block";
+      const totalQty = posCart.reduce((s, x) => s + Number(x.qty || 1), 0);
+      const totalRp = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      if (summary) summary.textContent = `Keranjang (${totalQty} item) • ${fmtRp(totalRp)}`;
+      box.innerHTML = posCart.map((it, i) =>
+        `<div class="cart-item">
+          <span>${it.name} (${fmtRp(Number(it.price || 0) * Number(it.qty || 1))})</span>
+          <div class="row" style="margin:0; gap:4px;">
+            <button type="button" class="step-btn minus" data-mdec="${i}" title="Kurangi qty">-</button>
+            <strong>${it.qty}</strong>
+            <button type="button" class="step-btn plus" data-minc="${i}" title="Tambah qty">+</button>
+            <button type="button" class="ghost" data-mrm="${i}" title="Hapus item">x</button>
+          </div>
+        </div>`
+      ).join("");
+      box.querySelectorAll("[data-mdec]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const idx = Number(b.dataset.mdec);
+          if (posCart[idx].qty > 1) posCart[idx].qty -= 1;
+          else posCart.splice(idx, 1);
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+        });
+      });
+      box.querySelectorAll("[data-minc]").forEach((b) => {
+        b.addEventListener("click", () => {
+          posCart[Number(b.dataset.minc)].qty += 1;
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+        });
+      });
+      box.querySelectorAll("[data-mrm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          posCart.splice(Number(b.dataset.mrm), 1);
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+        });
+      });
+    }
+
+    function buildGroupedMenuHtml(items, attrName) {
+      const groups = CATEGORIES.filter((c) => c.key !== "all");
+      const buckets = new Map(groups.map((g) => [g.key, []]));
+      items.forEach((m) => {
+        const k = detectCategoryKey(m);
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(m);
+      });
+      const html = [];
+      for (const g of groups) {
+        const list = buckets.get(g.key) || [];
+        if (!list.length) continue;
+        const tiles = list.map((m) => `
+          <div class="menu-tile">
+            <div>
+              <div class="cat">${m.category || g.label}</div>
+              <div class="name">${m.name}</div>
+            </div>
+            <div class="menu-tile-foot">
+              <span class="price">${fmtRp(m.price || 0)}</span>
+              <button type="button" class="add-menu-btn" ${attrName}="${m.id}">Tambahkan</button>
+            </div>
+          </div>`).join("");
+        html.push(`<div class="cat-group"><div class="cat-group-title">${g.label} (${list.length})</div><div class="menu-grid">${tiles}</div></div>`);
+      }
+      return html.join("");
+    }
+
+    function renderModalMenuGrid() {
+      const q = ($("modalMenuSearch")?.value || "").trim().toLowerCase();
+      const filtered = menuItems.filter((m) => {
+        const matchQ = String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q);
+        const matchCat = modalCat === "all" || detectCategoryKey(m) === modalCat;
+        return matchQ && matchCat;
+      });
+      const grid = $("modalMenuGrid");
+      if (!grid) return;
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="muted">Menu tidak ditemukan pada kategori ini.</div>';
+        return;
+      }
+      grid.className = "";
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-modal-add");
+      grid.querySelectorAll("[data-modal-add]").forEach((btn) => {
+        btn.addEventListener("click", () => addMenuToCart(btn.dataset.modalAdd, "modal"));
+      });
+    }
+
+    async function executeFlowMethod(method, sourceLabel, mergeOrderId) {
+      if (!posCart.length) return;
+      const { subtotal, discount, total, discType, discVal } = calcTotals();
+      const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
+      const rawMember = ($("modalMemberInput")?.value || "").trim();
+      const matchedCust = resolveCustomerByWaOrId(rawMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const customerId = matchedCust ? matchedCust.id : null;
+      const selectedCust = customers.find((c) => c.id === customerId);
+      const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
+
+      if (method === "merge_order") {
+        if (!mergeOrderId) {
+          alert("Pilih pesanan aktif yang ingin digabung.");
+          return;
+        }
+        const targetOrd = orders.find((o) => o.id === mergeOrderId);
+        if (!targetOrd) return;
+        const mergedItems = [...(targetOrd.items || []), ...posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty }))];
+        const mergedTotal = Number(targetOrd.total || 0) + total;
+        await updateDoc(doc(db, "orders", mergeOrderId), {
+          items: mergedItems,
+          total: mergedTotal,
+          hppTotal: Number(targetOrd.hppTotal || 0) + hppTotal,
+          updatedAt: serverTimestamp()
+        });
+        posCart = [];
+        renderPosCart();
+        renderModalCart();
+        syncFlowVisibility("pos");
+        syncFlowVisibility("modal");
+        $("posMsg").textContent = `Pesanan berhasil digabung ke Meja ${targetOrd.table || "-"}.`;
+        return;
+      }
+
+      const status = method === "debt" ? "debt" : (method === "direct_pay" ? "paid" : "pending");
+      const payload = {
+        table: tableLabel,
+        customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
+        customerId,
+        loyaltyStamped: false,
+        note: $("posNote").value.trim(),
+        items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
+        subtotal,
+        discountType: discType,
+        discountValue: discVal,
+        discountAmount: discount,
+        total,
+        hppTotal,
+        status,
+        paymentMethod: $("posMethod").value,
+        source: "kasir",
+        createdAt: serverTimestamp(),
+        settledAt: status === "paid" ? serverTimestamp() : null
+      };
+      const ref = await addDoc(collection(db, "orders"), payload);
+      if (status === "paid") {
+        await deductRecipeStock(posCart);
+        if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
+      }
+      posCart = [];
+      renderPosCart();
+      renderModalCart();
+      syncFlowVisibility("pos");
+      syncFlowVisibility("modal");
+      const msg = status === "paid" ? "Pembayaran langsung tersimpan (Lunas)." : (status === "debt" ? "Piutang tercatat." : "Pesanan dibuat (Antrean).");
+      $("posMsg").textContent = msg;
+      if ($("modalMsg")) $("modalMsg").textContent = msg;
+    }
+
+    // Modal controls
+    $("openOrderModalBtn")?.addEventListener("click", () => {
+      modalFlowMethod = "";
+      document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      if ($("modalMergePicker")) $("modalMergePicker").style.display = "none";
+      if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+      if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
+      if ($("modalMsg")) $("modalMsg").textContent = "";
+      if ($("modalMenuSearch")) $("modalMenuSearch").style.display = "";
+      if ($("modalCategoryPills")) $("modalCategoryPills").style.display = "";
+      if ($("modalMenuGrid")) $("modalMenuGrid").style.display = "";
+      renderCategoryPills("modalCategoryPills", modalCat, (k) => { modalCat = k; renderCategoryPills("modalCategoryPills", modalCat, arguments.callee); renderModalMenuGrid(); });
+      renderModalMenuGrid();
+      renderModalCart();
+      renderLoyaltySelect();
+      refreshMergeOptions("modalMergeTarget");
+      syncFlowVisibility("modal");
+      $("orderModal").classList.add("open");
+      $("modalMenuGrid")?.scrollIntoView({ behavior: "instant", block: "nearest" });
+    });
+    $("closeOrderModalBtn")?.addEventListener("click", () => $("orderModal").classList.remove("open"));
+    $("modalMenuSearch")?.addEventListener("input", renderModalMenuGrid);
+
+    function renderReceipt(data) {
+      const area = $("receiptPrintArea");
+      if (!area) return;
+      const itemsHtml = (data.items || []).map((i) =>
+        `<div class="receipt-row"><span>${i.name} x${i.qty}</span><span>${fmtRp(Number(i.price || 0) * Number(i.qty || 1))}</span></div>`
+      ).join("");
+      area.innerHTML = `
+        <div class="receipt-head">
+          <strong>TITIK KUMPUL COFFEE</strong><br/>
+          <span class="muted">Struk Pemesanan</span>
+        </div>
+        <div class="receipt-row"><span>Meja/Sumber</span><span>${data.table || "Takeaway"}</span></div>
+        <div class="receipt-row"><span>Pelanggan</span><span>${data.customerName || "-"}${data.memberId ? ` (WA: ${data.memberId})` : ""}</span></div>
+        <div class="receipt-row"><span>Metode</span><span>${data.methodLabel || "-"}</span></div>
+        <div class="receipt-row"><span>Status</span><span>${data.statusLabel || "-"}</span></div>
+        <div style="border-top:1px dashed var(--line); margin:8px 0; padding-top:6px;">${itemsHtml}</div>
+        <div class="receipt-row"><span>Subtotal</span><span>${fmtRp(data.subtotal || 0)}</span></div>
+        <div class="receipt-row"><span>Diskon</span><span>- ${fmtRp(data.discount || 0)}</span></div>
+        <div class="receipt-row receipt-total"><span>Total</span><span>${fmtRp(data.total || 0)}</span></div>
+      `;
+    }
+
+    $("modalBuyBtn")?.addEventListener("click", () => {
+      if (!posCart.length) return;
+      if ($("modalBottomBar")) $("modalBottomBar").style.display = "none";
+      if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+      if ($("modalFlowBox")) $("modalFlowBox").style.display = "block";
+      syncFlowVisibility("modal");
+    });
+
+    document.querySelectorAll("[data-modal-method]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        modalFlowMethod = b.dataset.modalMethod;
+        $("modalMergePicker").style.display = modalFlowMethod === "merge_order" ? "block" : "none";
+        refreshMergeOptions("modalMergeTarget");
+        syncFlowVisibility("modal");
+      });
+    });
+
+    $("modalNextBtn")?.addEventListener("click", async () => {
+      const snapshotCart = posCart.map((x) => ({ ...x }));
+      const totals = calcTotals();
+      const tableVal = ($("modalBuyFromInput")?.value || $("posTable")?.value || "Takeaway").trim();
+      const custVal = ($("modalCustomerInput")?.value || $("posCustomer")?.value || "-").trim();
+      const methodMap = {
+        direct_pay: { label: "Bayar Langsung", status: "Lunas" },
+        create_order: { label: "Tambah Pesanan", status: "Antrean" },
+        merge_order: { label: "Gabung Pesanan", status: "Digabung" },
+        debt: { label: "Piutang", status: "Piutang" }
+      };
+      const mInfo = methodMap[modalFlowMethod] || { label: modalFlowMethod, status: "-" };
+
+      await executeFlowMethod(modalFlowMethod, tableVal, $("modalMergeTarget")?.value);
+
+      const rawM = ($("modalMemberInput")?.value || "").trim();
+      const matchedM = resolveCustomerByWaOrId(rawM) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const memberIdVal = matchedM ? (normalizeWaPhone(matchedM.phoneIntl) || matchedM.phoneIntl) : rawM;
+      renderReceipt({
+        table: tableVal,
+        customerName: custVal,
+        memberId: memberIdVal,
+        methodLabel: mInfo.label,
+        statusLabel: mInfo.status,
+        items: snapshotCart,
+        ...totals
+      });
+      $("modalFlowBox").style.display = "none";
+      $("modalReceiptStep").style.display = "block";
+    });
+
+    $("receiptPrintBtn")?.addEventListener("click", () => window.print());
+    $("receiptFinishBtn")?.addEventListener("click", () => {
+      $("modalReceiptStep").style.display = "none";
+      modalFlowMethod = "";
+      if ($("modalBuyFromInput")) $("modalBuyFromInput").value = "";
+      if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
+      if ($("modalMemberInput")) $("modalMemberInput").value = "";
+      document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      $("orderModal").classList.remove("open");
+      const ordersTabBtn = document.querySelector('.nav button[data-tab="orders"]');
+      if (ordersTabBtn) {
+        ordersTabBtn.click();
+      } else {
+        document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+        if ($("tab-orders")) $("tab-orders").style.display = "block";
+        renderAllOrders();
+      }
+    });
+
+    // Inline POS flow controls
+    $("posBuyFromBtn")?.addEventListener("click", () => {
+      const inp = $("posBuyFromInput");
+      inp.style.display = "inline-block";
+      inp.focus();
+      $("posMethodPanel").style.display = "block";
+    });
+    $("posBuyFromInput")?.addEventListener("input", () => {
+      const val = $("posBuyFromInput").value.trim();
+      $("posBuyFromLabel").textContent = val || "Pilih Meja / Takeaway";
+      $("posTable").value = val;
+    });
+    document.querySelectorAll("[data-flow-method]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-flow-method]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        posFlowMethod = b.dataset.flowMethod;
+        $("posMergePicker").style.display = posFlowMethod === "merge_order" ? "block" : "none";
+        refreshMergeOptions("posMergeTarget");
+        syncFlowVisibility("pos");
+      });
+    });
+    $("posNextBtn")?.addEventListener("click", async () => {
+      await executeFlowMethod(posFlowMethod, $("posBuyFromInput").value || $("posTable").value, $("posMergeTarget").value);
+    });
+
+    function renderMenuGrid() {
+      renderCategoryPills("posCategoryPills", activeCat, (k) => { activeCat = k; renderMenuGrid(); });
+      const q = ($("posMenuSearch").value || "").trim().toLowerCase();
+      const filtered = menuItems.filter((m) => {
+        const matchQ = String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q);
+        const matchCat = activeCat === "all" || detectCategoryKey(m) === activeCat;
+        return matchQ && matchCat;
+      });
+      const grid = $("posMenuGrid");
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="muted">Menu tidak ditemukan.</div>';
+        return;
+      }
+      grid.className = "";
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-add-menu");
+
+      grid.querySelectorAll("[data-add-menu]").forEach((btn) => {
+        btn.addEventListener("click", () => addMenuToCart(btn.dataset.addMenu, "pos"));
+      });
+    }
+
+    $("posMenuSearch").addEventListener("input", renderMenuGrid);
+    $("posDiscountType").addEventListener("change", renderPosCart);
+    $("posDiscountVal").addEventListener("input", renderPosCart);
+
+    async function deductRecipeStock(items) {
+      for (const it of items || []) {
+        if (!Array.isArray(it.recipe) || !it.recipe.length) continue;
+        const qtyOrder = Number(it.qty || 1);
+        for (const r of it.recipe) {
+          if (!r.id || !r.qty) continue;
+          const used = Number(r.qty) * qtyOrder;
+          try { await updateDoc(doc(db, "ingredients", r.id), { stock: increment(-used) }); } catch (_) {}
+        }
+      }
+    }
+
+    async function submitPosOrder(status) {
+      if (!posCart.length) { $("posMsg").textContent = "Keranjang masih kosong."; return; }
+      const { subtotal, discount, total, discType, discVal } = calcTotals();
+      const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
+      const rawPosMember = ($("posLoyaltyInput")?.value || "").trim();
+      const matchedPosCust = resolveCustomerByWaOrId(rawPosMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const customerId = matchedPosCust ? matchedPosCust.id : null;
+      const selectedCust = matchedPosCust;
+
+      const payload = {
+        table: $("posTable").value.trim() || "Takeaway",
+        customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
+        customerId,
+        loyaltyStamped: false,
+        note: $("posNote").value.trim(),
+        items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
+        subtotal,
+        discountType: discType,
+        discountValue: discVal,
+        discountAmount: discount,
+        total,
+        hppTotal,
+        status,
+        paymentMethod: $("posMethod").value,
+        source: "kasir",
+        createdAt: serverTimestamp(),
+        settledAt: status === "paid" ? serverTimestamp() : null
+      };
+      const ref = await addDoc(collection(db, "orders"), payload);
+      if (status === "paid") {
+        await deductRecipeStock(posCart);
+        if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
+      }
+      posCart = [];
+      $("posTable").value = $("posCustomer").value = $("posNote").value = $("posDiscountVal").value = "";
+      $("posLoyaltySelect").value = "";
+      renderPosCart();
+      $("posMsg").textContent = status === "paid" ? "Pesanan lunas tersimpan." : "Piutang tercatat.";
+    }
+
+    $("posPayBtn").addEventListener("click", () => submitPosOrder("paid"));
+    $("posDebtBtn").addEventListener("click", () => submitPosOrder("debt"));
+
+    function renderOrders() {
+      const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const queue = sorted.filter((o) => o.status === "pending");
+      const debts = sorted.filter((o) => o.status === "debt");
+
+      $("queueList").innerHTML = queue.length ? queue.map((o) => `
+        <div class="card" style="padding:10px; margin-bottom:8px;">
+          <div><strong>Meja ${o.table || "-"}</strong> • ${o.customerName || "-"} <span class="badge">Antrean</span></div>
+          <div class="muted">${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ")}${o.note ? " • Catatan: " + o.note : ""}</div>
+          <div class="row" style="margin:8px 0 0; justify-content:space-between;">
+            <strong>${fmtRp(o.total || 0)}</strong>
+            <div class="row" style="margin:0;">
+              <button class="primary" data-pay="${o.id}">Bayar Lunas</button>
+              <button class="warn" data-debt="${o.id}">Piutang</button>
+            </div>
+          </div>
+        </div>`).join("") : "Tidak ada antrean.";
+
+      $("debtList").innerHTML = debts.length ? debts.map((o) => `
+        <div class="card" style="padding:10px; margin-bottom:8px;">
+          <div><strong>Meja ${o.table || "-"}</strong> • ${o.customerName || "-"} <span class="badge debt">Piutang</span></div>
+          <div class="muted">${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ")}</div>
+          <div class="row" style="margin:8px 0 0; justify-content:space-between;">
+            <strong>${fmtRp(o.total || 0)}</strong>
+            <button class="primary" data-settle="${o.id}">Lunasi</button>
+          </div>
+        </div>`).join("") : "Tidak ada piutang aktif.";
+
+      const payOrder = async (id, deduct) => {
+        const ord = orders.find((x) => x.id === id);
+        await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+        if (deduct && ord) await deductRecipeStock(ord.items);
+        if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+      };
+      document.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.pay, true)));
+      document.querySelectorAll("[data-settle]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.settle, false)));
+      document.querySelectorAll("[data-debt]").forEach((b) => b.addEventListener("click", () => updateDoc(doc(db, "orders", b.dataset.debt), { status: "debt" })));
+    }
+
+    function renderAttendance() {
+      const sorted = [...attendance].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 40);
+      $("attBody").innerHTML = sorted.map((a) => `
+        <tr>
+          <td>${toTimeStr(a.createdAt)}</td>
+          <td>${a.staffName || "-"}</td>
+          <td><span class="badge">${a.shift || "Shift Pagi"}</span></td>
+          <td>${a.note || "-"}</td>
+        </tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada absen.</td></tr>';
+    }
+
+    function renderExpenses() {
+      const sorted = [...expenses].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      $("expBody").innerHTML = sorted.map((e) => `
+        <tr>
+          <td>${toDateStr(e.createdAt)}</td><td>${e.title}</td><td>${e.category || "-"}</td><td>${e.paymentMethod || "Cash"}</td>
+          <td>${fmtRp(e.amount || 0)}</td>
+          <td><button class="danger" data-del-exp="${e.id}">Hapus</button></td>
+        </tr>`).join("") || '<tr><td colspan="6" class="muted">Belum ada pengeluaran.</td></tr>';
+      document.querySelectorAll("[data-del-exp]").forEach((b) => b.addEventListener("click", () => deleteDoc(doc(db, "expenses", b.dataset.delExp))));
+    }
+
+    function renderReportSection() {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
+      const dayExp = expenses.filter((e) => toDateStr(e.createdAt) === target);
+
+      const salesPcs = dayReports.reduce((s, r) => s + Number(r.totalSales || 0), 0);
+      const cash = dayReports.reduce((s, r) => s + Number(r.cashAmount || 0), 0);
+      const nonCash = dayReports.reduce((s, r) => s + Number(r.nonCashAmount || 0), 0);
+      const exp = dayExp.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+      $("repSumSales").textContent = `${salesPcs} pcs`;
+      $("repSumCash").textContent = fmtRp(cash);
+      $("repSumNonCash").textContent = fmtRp(nonCash);
+      $("repSumExp").textContent = fmtRp(exp);
+
+      const lines = dayReports.map((r) =>
+        `- ${r.shift || "-"} (${r.author || "-"}): Jual ${Number(r.totalSales || 0)} pcs | Tunai ${fmtRp(r.cashAmount || 0)} | Non-Tunai ${fmtRp(r.nonCashAmount || 0)}`
+      ).join("\n") || "- Belum ada laporan manual pada tanggal ini";
+
+      $("reportText").textContent =
+`LAPORAN MANUAL TITIK KUMPUL COFFEE (${target})
+${lines}
+Total Penjualan: ${salesPcs} pcs
+Total Tunai: ${fmtRp(cash)}
+Total Non-Tunai: ${fmtRp(nonCash)}
+Pengeluaran: ${fmtRp(exp)}`;
+
+      const sortedAll = [...manualReports].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      $("repBody").innerHTML = sortedAll.map((r) => `
+        <tr>
+          <td>${r.date || toDateStr(r.createdAt)}</td>
+          <td>${r.shift || "-"}</td>
+          <td><strong>${r.author || "-"}</strong></td>
+          <td>${fmtRp(r.totalSales || 0)}</td>
+          <td>${fmtRp(r.cashAmount || 0)}</td>
+          <td>${fmtRp(r.nonCashAmount || 0)}</td>
+          <td><button class="danger" data-del-rep="${r.id}">Hapus</button></td>
+        </tr>`).join("") || '<tr><td colspan="7" class="muted">Belum ada laporan manual.</td></tr>';
+
+      document.querySelectorAll("[data-del-rep]").forEach((b) => {
+        b.addEventListener("click", () => deleteDoc(doc(db, "manualReports", b.dataset.delRep)));
+      });
+    }
+
+    $("repSaveBtn").addEventListener("click", async () => {
+      const author = $("repAuthor").value.trim();
+      const date = $("repDate").value || todayStr();
+      const shift = $("repShift").value;
+      const totalSales = Number($("repSalesTotal").value || 0);
+      const cashAmount = Number($("repCash").value || 0);
+      const nonCashAmount = Number($("repNonCash").value || 0);
+      const note = $("repNote").value.trim();
+
+      if (!author) { $("repMsg").textContent = "Isi Nama Pembuat Laporan."; return; }
+      await addDoc(collection(db, "manualReports"), {
+        author, date, shift, totalSales, cashAmount, nonCashAmount, note, createdAt: serverTimestamp()
+      });
+      $("repSalesTotal").value = $("repCash").value = $("repNonCash").value = $("repNote").value = "";
+      $("repMsg").textContent = "Laporan manual tersimpan.";
+    });
+
+    $("repDate").addEventListener("change", renderReportSection);
+    $("copyReportBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("reportText").textContent);
+      alert("Rekap laporan disalin.");
+    });
+
+    function triggerFileDownload(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $("repDownloadTxtBtn")?.addEventListener("click", () => {
+      const target = $("repDate").value || todayStr();
+      const text = $("reportText")?.textContent || "";
+      if (!text.trim()) {
+        $("repMsg").textContent = "Tidak ada teks laporan untuk diunduh.";
+        return;
+      }
+      triggerFileDownload(`laporan-kasir-${target}.txt`, text, "text/plain;charset=utf-8;");
+      $("repMsg").textContent = `Laporan TXT tanggal ${target} berhasil diunduh.`;
+    });
+
+    $("repDownloadCsvBtn")?.addEventListener("click", () => {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
+      if (!dayReports.length) {
+        $("repMsg").textContent = `Tidak ada laporan manual pada tanggal ${target} untuk diunduh.`;
+        return;
+      }
+      const headers = ["Tanggal", "Shift", "Pembuat", "Penjualan (pcs)", "Tunai (Rp)", "Non-Tunai (Rp)", "Catatan"];
+      const lines = [headers.map(csvEscape).join(",")];
+      for (const r of dayReports) {
+        lines.push([
+          r.date || toDateStr(r.createdAt),
+          r.shift || "-",
+          r.author || "-",
+          Number(r.totalSales || 0),
+          Number(r.cashAmount || 0),
+          Number(r.nonCashAmount || 0),
+          r.note || "-"
+        ].map(csvEscape).join(","));
+      }
+      triggerFileDownload(`laporan-kasir-${target}.csv`, "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8;");
+      $("repMsg").textContent = `Laporan CSV tanggal ${target} berhasil diunduh.`;
+    });
+
+    $("repResetBtn").addEventListener("click", async () => {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
+      if (!dayReports.length) {
+        $("repMsg").textContent = `Tidak ada laporan manual pada tanggal ${target} untuk direset.`;
+        return;
+      }
+      const ok = confirm(`Yakin ingin mereset (menghapus) ${dayReports.length} laporan manual pada tanggal ${target}? Tindakan ini tidak bisa dibatalkan.`);
+      if (!ok) return;
+      for (const r of dayReports) {
+        await deleteDoc(doc(db, "manualReports", r.id));
+      }
+      $("repMsg").textContent = `Laporan tanggal ${target} berhasil direset.`;
+    });
+
+    function resolveCustomerByWaOrId(raw) {
+      const clean = String(raw || "").trim();
+      if (!clean) return null;
+      const norm = normalizeWaPhone(clean);
+      const byPhone = customers.find((c) => normalizeWaPhone(c.phoneIntl) === norm || String(c.phoneIntl || "").trim() === clean);
+      if (byPhone) return byPhone;
+      return customers.find((c) => c.id === clean) || null;
+    }
+
+    function renderLoyaltySelect() {
+      const dl = $("loyaltyMemberList");
+      if (dl) {
+        dl.innerHTML = customers.map((c) => {
+          const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "";
+          return `<option value="${wa}">${c.name} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
+        }).join("");
+      }
+      const sel = $("posLoyaltySelect");
+      if (sel) {
+        const current = sel.value;
+        sel.innerHTML = '<option value="">-- Tanpa Loyalty Card --</option>' +
+          customers.map((c) => {
+            const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "-";
+            return `<option value="${c.id}">${wa} • ${c.name} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
+          }).join("");
+        sel.value = current;
+      }
+    }
+
+    function renderLoyalty() {
+      const q = ($("custSearch").value || "").trim().toLowerCase();
+      const filtered = customers.filter((c) =>
+        String(c.name || "").toLowerCase().includes(q) || String(c.phoneIntl || "").toLowerCase().includes(q)
+      );
+      const body = $("loyaltyBody");
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pelanggan cocok.</td></tr>';
+        return;
+      }
+      body.innerHTML = filtered.map((c) => {
+        const stamps = Number(c.stamps || 0);
+        const target = Number(c.targetStamps || TARGET_STAMPS);
+        const ready = stamps >= target;
+        const waUrl = buildWaStampUrl(c);
+        return `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td>${c.phoneIntl || "-"}</td>
+            <td>
+              <div class="row" style="margin:0; gap:6px;">
+                <button type="button" class="step-btn minus" data-step="${c.id}" data-delta="-1" title="Kurangi 1 stempel">-</button>
+                <strong>${stamps}/${target}</strong>
+                <button type="button" class="step-btn plus" data-step="${c.id}" data-delta="1" title="Tambah 1 stempel">+</button>
+              </div>
+            </td>
+            <td>${c.totalOrders || 0}</td>
+            <td><span class="badge ${ready ? "ready" : ""}">${ready ? "Reward Tersedia" : "Belum"}</span></td>
+            <td>
+              <div class="row" style="margin:0;">
+                ${ready ? `<button class="primary" data-redeem="${c.id}">Tukar Hadiah</button>` : ""}
+                ${waUrl ? `<a class="wa-btn" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>` : '<span class="muted">No. WA invalid</span>'}
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+
+      body.querySelectorAll("[data-step]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const delta = Number(btn.dataset.delta || 0);
+          btn.disabled = true;
+          try {
+            await adjustStampManual(btn.dataset.step, delta, "kasir");
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+
+      body.querySelectorAll("[data-redeem]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const chosen = prompt("Menu pilihan gratis (bebas memilih):");
+          if (chosen === null) return;
+          try {
+            await redeemReward(btn.dataset.redeem, chosen.trim() || "Menu pilihan pelanggan", "kasir");
+            alert("Hadiah berhasil ditukar & stempel dikurangi 10.");
+          } catch (err) {
+            alert(err.message || "Gagal menukar hadiah.");
+          }
+        });
+      });
+    }
+
+    $("custAddBtn").addEventListener("click", async () => {
+      const name = $("custName").value.trim();
+      const phoneIntl = normalizeWaPhone($("custPhone").value);
+      if (!name || phoneIntl.length < 9) {
+        $("custMsg").textContent = "Isi nama dan nomor WA yang valid.";
+        return;
+      }
+      await addDoc(collection(db, "customers"), {
+        name, phoneIntl,
+        stamps: 0, targetStamps: TARGET_STAMPS, totalOrders: 0,
+        rewardAvailable: false, waConsent: $("custConsent").checked,
+        createdAt: serverTimestamp()
+      });
+      $("custName").value = $("custPhone").value = "";
+      $("custMsg").textContent = "Pelanggan terdaftar.";
+    });
+
+    $("custSearch").addEventListener("input", renderLoyalty);
+
+    $("attSubmitBtn").addEventListener("click", async () => {
+      const staffName = $("attName").value.trim();
+      if (!staffName) return;
+      await addDoc(collection(db, "attendance"), {
+        staffName,
+        shift: $("attShift").value,
+        note: $("attNote").value.trim(),
+        createdAt: serverTimestamp()
+      });
+      $("attName").value = $("attNote").value = "";
+      $("attMsg").textContent = "Absen tercatat.";
+    });
+
+    $("expSaveBtn").addEventListener("click", async () => {
+      const title = $("expTitle").value.trim();
+      const amount = Number($("expAmount").value || 0);
+      if (!title || amount <= 0) return;
+      await addDoc(collection(db, "expenses"), {
+        title, category: $("expCategory").value.trim() || "Operasional", amount, paymentMethod: $("expMethod").value, createdAt: serverTimestamp()
+      });
+      $("expTitle").value = $("expCategory").value = $("expAmount").value = "";
+    });
+
+
+    $("historyDate").value = todayStr();
+    $("historyMonth").value = todayStr().slice(0, 7);
+    $("historyYear").value = todayStr().slice(0, 4);
+    $("historyDateFrom").value = todayStr();
+    $("historyDateTo").value = todayStr();
+
+    function syncHistoryPeriodInputs() {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if ($("historyDate")) $("historyDate").style.display = mode === "day" ? "" : "none";
+      if ($("historyMonth")) $("historyMonth").style.display = mode === "month" ? "" : "none";
+      if ($("historyYear")) $("historyYear").style.display = mode === "year" ? "" : "none";
+      if ($("historyCustomRange")) $("historyCustomRange").style.display = mode === "custom" ? "flex" : "none";
+    }
+
+    function matchesHistoryPeriod(dateStr) {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if (mode === "month") {
+        const m = $("historyMonth")?.value || todayStr().slice(0, 7);
+        return dateStr.startsWith(m);
+      }
+      if (mode === "year") {
+        const y = String($("historyYear")?.value || todayStr().slice(0, 4)).trim();
+        return dateStr.startsWith(y);
+      }
+      if (mode === "custom") {
+        const from = $("historyDateFrom")?.value || "";
+        const to = $("historyDateTo")?.value || "";
+        if (from && dateStr < from) return false;
+        if (to && dateStr > to) return false;
+        return true;
+      }
+      const target = $("historyDate")?.value || todayStr();
+      return dateStr === target;
+    }
+
+    function renderAllOrders() {
+      const filter = $("orderFilterStatus")?.value || "all";
+      const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const rows = sorted.filter((o) => filter === "all" || o.status === filter);
+      const body = $("allOrdersBody");
+      if (!body) return;
+      body.innerHTML = rows.map((o) => {
+        const badgeClass = o.status === "debt" ? "badge debt" : "badge";
+        const label = o.status === "paid" ? "Lunas" : (o.status === "debt" ? "Piutang" : "Antrean");
+        return `
+          <tr>
+            <td>${toTimeStr(o.createdAt)}</td>
+            <td>${o.table || "-"}</td>
+            <td>${o.customerName || "-"}</td>
+            <td>${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ") || "-"}</td>
+            <td><strong>${fmtRp(o.total || 0)}</strong></td>
+            <td><span class="${badgeClass}">${label}</span></td>
+            <td>
+              ${o.status !== "paid"
+                ? `<div class="row" style="margin:0; gap:6px;">
+                    <button class="primary" data-all-pay="${o.id}">Lunasi</button>
+                    ${o.status !== "debt" ? `<button class="warn" data-all-debt="${o.id}">Piutang</button>` : ""}
+                  </div>`
+                : '<span class="muted">-</span>'}
+            </td>
+          </tr>`;
+      }).join("") || '<tr><td colspan="7" class="muted">Belum ada pesanan.</td></tr>';
+
+      body.querySelectorAll("[data-all-pay]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.allPay;
+          const ord = orders.find((x) => x.id === id);
+          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+          if (ord && ord.status === "pending") await deductRecipeStock(ord.items);
+          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
+      });
+
+      body.querySelectorAll("[data-all-debt]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.allDebt;
+          await updateDoc(doc(db, "orders", id), { status: "debt" });
+        });
+      });
+    }
+
+    function renderSalesHistory() {
+      const filter = $("historyFilterStatus")?.value || "all";
+
+      const dayOrders = orders.filter((o) => {
+        if (o.status !== "paid" && o.status !== "debt") return false;
+        if (filter !== "all" && o.status !== filter) return false;
+        return matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt));
+      });
+
+      const sorted = [...dayOrders].sort((a, b) =>
+        ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
+      );
+
+      const allDayPaid = orders.filter((o) => o.status === "paid" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
+      const allDayDebt = orders.filter((o) => o.status === "debt" && matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt)));
+
+      const totalQty = sorted.reduce((sum, o) => sum + (o.items || []).reduce((s, i) => s + Number(i.qty || 0), 0), 0);
+      const totalOmset = allDayPaid.reduce((sum, o) => sum + Number(o.total || 0), 0);
+      const totalDebt = allDayDebt.reduce((sum, o) => sum + Number(o.total || 0), 0);
+
+      if ($("histCount")) $("histCount").textContent = String(sorted.length);
+      if ($("histQty")) $("histQty").textContent = `${totalQty} pcs`;
+      if ($("histOmset")) $("histOmset").textContent = fmtRp(totalOmset);
+      if ($("histDebt")) $("histDebt").textContent = fmtRp(totalDebt);
+
+      const body = $("historyBody");
+      if (!body) return;
+      body.innerHTML = sorted.map((o) => {
+        const isDebt = o.status === "debt";
+        return `
+          <tr>
+            <td>${toTimeStr(o.settledAt || o.createdAt)}</td>
+            <td>${o.table || "-"}</td>
+            <td>${o.customerName || "-"}</td>
+            <td><span class="badge ${isDebt ? "debt" : ""}">${isDebt ? "Piutang" : "Lunas"}</span></td>
+            <td>${o.paymentMethod || "Cash"}</td>
+            <td>${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ") || "-"}</td>
+            <td><strong>${fmtRp(o.total || 0)}</strong></td>
+            <td>${isDebt ? `<button class="primary" data-hist-settle="${o.id}">Lunasi</button>` : '<span class="muted">-</span>'}</td>
+          </tr>`;
+      }).join("") || '<tr><td colspan="8" class="muted">Belum ada transaksi lunas/piutang pada tanggal ini.</td></tr>';
+
+      body.querySelectorAll("[data-hist-settle]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.histSettle;
+          const ord = orders.find((x) => x.id === id);
+          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
+      });
+    }
+
+    function getFilteredHistoryOrders() {
+      const filter = $("historyFilterStatus")?.value || "all";
+      const dayOrders = orders.filter((o) => {
+        if (o.status !== "paid" && o.status !== "debt") return false;
+        if (filter !== "all" && o.status !== filter) return false;
+        return matchesHistoryPeriod(toDateStr(o.settledAt || o.createdAt));
+      });
+      return [...dayOrders].sort((a, b) =>
+        ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
+      );
+    }
+
+    function getHistoryPeriodLabel() {
+      const mode = $("historyPeriodMode")?.value || "day";
+      if (mode === "month") return $("historyMonth")?.value || todayStr().slice(0, 7);
+      if (mode === "year") return String($("historyYear")?.value || todayStr().slice(0, 4)).trim();
+      if (mode === "custom") {
+        const from = $("historyDateFrom")?.value || "awal";
+        const to = $("historyDateTo")?.value || "akhir";
+        return `${from}_sd_${to}`;
+      }
+      return $("historyDate")?.value || todayStr();
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? "");
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    $("historyDownloadBtn")?.addEventListener("click", () => {
+      const rows = getFilteredHistoryOrders();
+      if (!rows.length) {
+        if ($("historyMsg")) $("historyMsg").textContent = "Tidak ada data riwayat penjualan pada filter ini untuk diunduh.";
+        return;
+      }
+      const headers = ["Waktu", "Meja", "Pelanggan", "Status", "Metode", "Item", "Total"];
+      const lines = [headers.map(csvEscape).join(",")];
+      for (const o of rows) {
+        const statusLabel = o.status === "debt" ? "Piutang" : "Lunas";
+        const itemsText = (o.items || []).map((i) => `${i.name} x${i.qty}`).join("; ");
+        lines.push([
+          toTimeStr(o.settledAt || o.createdAt),
+          o.table || "-",
+          o.customerName || "-",
+          statusLabel,
+          o.paymentMethod || "Cash",
+          itemsText || "-",
+          Number(o.total || 0)
+        ].map(csvEscape).join(","));
+      }
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filter = $("historyFilterStatus")?.value || "all";
+      a.href = url;
+      a.download = `riwayat-penjualan-${filter}-${getHistoryPeriodLabel()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      if ($("historyMsg")) $("historyMsg").textContent = `Berhasil mengunduh ${rows.length} baris riwayat penjualan (CSV).`;
+    });
+
+    $("historyResetBtn")?.addEventListener("click", async () => {
+      const rows = getFilteredHistoryOrders();
+      if (!rows.length) {
+        if ($("historyMsg")) $("historyMsg").textContent = "Tidak ada riwayat penjualan pada filter ini untuk direset.";
+        return;
+      }
+      const label = getHistoryPeriodLabel();
+      const ok = confirm(`Yakin ingin mereset (menghapus) ${rows.length} data riwayat penjualan untuk periode ${label}? Tindakan ini tidak bisa dibatalkan.`);
+      if (!ok) return;
+      for (const o of rows) {
+        await deleteDoc(doc(db, "orders", o.id));
+      }
+      if ($("historyMsg")) $("historyMsg").textContent = `Berhasil mereset ${rows.length} data riwayat penjualan (${label}).`;
+    });
+
+    $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
+    $("historyPeriodMode")?.addEventListener("change", () => { syncHistoryPeriodInputs(); renderSalesHistory(); });
+    $("historyDate")?.addEventListener("change", renderSalesHistory);
+    $("historyMonth")?.addEventListener("change", renderSalesHistory);
+    $("historyYear")?.addEventListener("input", renderSalesHistory);
+    $("historyDateFrom")?.addEventListener("change", renderSalesHistory);
+    $("historyDateTo")?.addEventListener("change", renderSalesHistory);
+    $("historyFilterStatus")?.addEventListener("change", renderSalesHistory);
+
+    function startListeners() {
+      onSnapshot(collection(db, "menu"), (snap) => {
+        menuItems = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.active !== false);
+        renderMenuGrid();
+      });
+      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderAllOrders(); renderSalesHistory(); });
+      onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReportSection(); });
+      onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
+      onSnapshot(collection(db, "manualReports"), (snap) => { manualReports = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderReportSection(); });
+      onSnapshot(collection(db, "customers"), (snap) => {
+        customers = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+        renderLoyaltySelect();
+        renderLoyalty();
+      });
+    }
+  </script>
 </body>
 </html>
