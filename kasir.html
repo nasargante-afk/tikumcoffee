@@ -568,6 +568,12 @@ ${statusLine}`;
     });
 
     // Loyalty helpers
+    function countOrderItemsQty(items) {
+      if (!Array.isArray(items) || !items.length) return 1;
+      const total = items.reduce((s, it) => s + Math.max(0, Number(it?.qty || 0)), 0);
+      return total > 0 ? total : 1;
+    }
+
     async function awardLoyaltyStamp(orderId, customerId, actor = "kasir") {
       if (!customerId || !orderId) return;
       const orderRef = doc(db, "orders", orderId);
@@ -579,11 +585,12 @@ ${statusLine}`;
         const oData = oSnap.data();
         if (oData.status !== "paid" || oData.loyaltyStamped === true) return;
 
+        const stampQty = countOrderItemsQty(oData.items);
         const cData = cSnap.data();
         const target = Number(cData.targetStamps || TARGET_STAMPS);
-        const nextStamps = Number(cData.stamps || 0) + 1;
+        const nextStamps = Number(cData.stamps || 0) + stampQty;
 
-        tx.update(orderRef, { loyaltyStamped: true, customerId });
+        tx.update(orderRef, { loyaltyStamped: true, loyaltyStampQty: stampQty, customerId });
         tx.update(custRef, {
           stamps: nextStamps,
           totalOrders: Number(cData.totalOrders || 0) + 1,
@@ -593,8 +600,8 @@ ${statusLine}`;
 
         const logRef = doc(collection(db, "loyaltyLogs"));
         tx.set(logRef, {
-          customerId, orderId, type: "earn", delta: 1,
-          note: "Stempel otomatis (tanpa minimal transaksi)", actor, createdAt: serverTimestamp()
+          customerId, orderId, type: "earn", delta: stampQty,
+          note: `Stempel otomatis (${stampQty} produk dibayar)`, actor, createdAt: serverTimestamp()
         });
       });
     }
@@ -673,11 +680,32 @@ ${statusLine}`;
           const sub = Number(it.price || 0) * Number(it.qty || 1);
           const row = document.createElement("div");
           row.className = "cart-item";
-          row.innerHTML = `<span>${it.name} x${it.qty} (${fmtRp(sub)})</span><button class="ghost" data-rm="${i}">x</button>`;
+          row.innerHTML = `
+            <span>${it.name} (${fmtRp(sub)})</span>
+            <div class="row" style="margin:0; gap:4px;">
+              <button type="button" class="step-btn minus" data-dec="${i}" title="Kurangi qty">-</button>
+              <strong>${it.qty}</strong>
+              <button type="button" class="step-btn plus" data-inc="${i}" title="Tambah qty">+</button>
+              <button type="button" class="ghost" data-rm="${i}" title="Hapus item">x</button>
+            </div>`;
           box.appendChild(row);
         });
+        box.querySelectorAll("[data-dec]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const idx = Number(b.dataset.dec);
+            if (posCart[idx].qty > 1) posCart[idx].qty -= 1;
+            else posCart.splice(idx, 1);
+            renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+          });
+        });
+        box.querySelectorAll("[data-inc]").forEach((b) => {
+          b.addEventListener("click", () => {
+            posCart[Number(b.dataset.inc)].qty += 1;
+            renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+          });
+        });
         box.querySelectorAll("[data-rm]").forEach((b) => {
-          b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); });
+          b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal"); });
         });
       }
       const { subtotal, discount, total } = calcTotals();
@@ -777,15 +805,34 @@ ${statusLine}`;
       const totalRp = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
       if (summary) summary.textContent = `Keranjang (${totalQty} item) • ${fmtRp(totalRp)}`;
       box.innerHTML = posCart.map((it, i) =>
-        `<div class="cart-item"><span>${it.name} x${it.qty} (${fmtRp(Number(it.price || 0) * Number(it.qty || 1))})</span><button type="button" class="ghost" data-mrm="${i}">x</button></div>`
+        `<div class="cart-item">
+          <span>${it.name} (${fmtRp(Number(it.price || 0) * Number(it.qty || 1))})</span>
+          <div class="row" style="margin:0; gap:4px;">
+            <button type="button" class="step-btn minus" data-mdec="${i}" title="Kurangi qty">-</button>
+            <strong>${it.qty}</strong>
+            <button type="button" class="step-btn plus" data-minc="${i}" title="Tambah qty">+</button>
+            <button type="button" class="ghost" data-mrm="${i}" title="Hapus item">x</button>
+          </div>
+        </div>`
       ).join("");
+      box.querySelectorAll("[data-mdec]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const idx = Number(b.dataset.mdec);
+          if (posCart[idx].qty > 1) posCart[idx].qty -= 1;
+          else posCart.splice(idx, 1);
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+        });
+      });
+      box.querySelectorAll("[data-minc]").forEach((b) => {
+        b.addEventListener("click", () => {
+          posCart[Number(b.dataset.minc)].qty += 1;
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
+        });
+      });
       box.querySelectorAll("[data-mrm]").forEach((b) => {
         b.addEventListener("click", () => {
           posCart.splice(Number(b.dataset.mrm), 1);
-          renderPosCart();
-          renderModalCart();
-          syncFlowVisibility("pos");
-          syncFlowVisibility("modal");
+          renderPosCart(); renderModalCart(); syncFlowVisibility("pos"); syncFlowVisibility("modal");
         });
       });
     }
