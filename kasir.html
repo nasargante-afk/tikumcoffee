@@ -62,6 +62,19 @@
     .modal-backdrop.open { display:flex; }
     .modal-box { background:#fff; border:1px solid var(--line); border-radius:14px; max-width:780px; width:100%; max-height:90vh; overflow:auto; padding:18px; }
 
+    .receipt-box { border:1px dashed var(--line); border-radius:12px; padding:16px; background:#fffdf9; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; line-height:1.5; max-width:440px; margin:0 auto; }
+    .receipt-head { text-align:center; border-bottom:1px dashed var(--line); padding-bottom:10px; margin-bottom:10px; }
+    .receipt-row { display:flex; justify-content:space-between; gap:8px; margin:3px 0; }
+    .receipt-total { border-top:1px dashed var(--line); margin-top:8px; padding-top:8px; font-weight:700; font-size:15px; }
+    @media print {
+      body * { visibility:hidden; }
+      #receiptPrintArea, #receiptPrintArea * { visibility:visible; }
+      #receiptPrintArea { position:fixed; left:0; top:0; width:100%; border:0; max-width:none; }
+    }
+
+    .cat-group { margin-bottom:14px; }
+    .cat-group-title { font-size:13px; font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:4px; margin:0 0 8px; }
+
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
@@ -129,7 +142,7 @@
                 <div class="muted" style="margin-bottom:4px;">Pilih Metode Pemesanan:</div>
                 <div class="method-grid">
                   <button type="button" class="method-btn" data-flow-method="direct_pay">Bayar Langsung</button>
-                  <button type="button" class="method-btn" data-flow-method="create_order">Buat Pesanan</button>
+                  <button type="button" class="method-btn" data-flow-method="create_order">Tambah Pesanan</button>
                   <button type="button" class="method-btn" data-flow-method="debt">Piutang</button>
                   <button type="button" class="method-btn" data-flow-method="merge_order">Gabung Pesanan</button>
                 </div>
@@ -422,19 +435,25 @@
       </div>
 
       <div id="modalFlowBox" class="flow-card" style="display:none;">
-        <div class="flow-step">Langkah Pemesanan</div>
-        <div class="row">
-          <button type="button" id="modalBuyFromBtn" class="ghost">Beli Dari: <span id="modalBuyFromLabel">Pilih Meja / Sumber</span></button>
-          <input id="modalBuyFromInput" placeholder="Contoh: Meja 02, Kasir, Takeaway" style="display:none; max-width:240px;" />
+        <div class="flow-step">Langkah 1 — Konfirmasi Beli</div>
+        <div class="row" style="justify-content:space-between;">
+          <div class="row" style="margin:0; flex:1;">
+            <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
+            <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
+            <select id="modalMemberSelect" style="max-width:240px;">
+              <option value="">-- ID Member Loyalty (opsional) --</option>
+            </select>
+          </div>
+          <button type="button" id="modalBuyBtn" class="primary">Beli</button>
         </div>
 
-        <div id="modalMethodPanel" style="display:none;">
-          <div class="muted" style="margin-bottom:4px;">Metode Pemesanan:</div>
+        <div id="modalMethodPanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
+          <div class="flow-step">Langkah 2 — Metode Pemesanan</div>
           <div class="method-grid">
             <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
-            <button type="button" class="method-btn" data-modal-method="create_order">Buat Pesanan</button>
-            <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
+            <button type="button" class="method-btn" data-modal-method="create_order">Tambah Pesanan</button>
             <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
+            <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
           </div>
           <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
             <select id="modalMergeTarget">
@@ -442,8 +461,17 @@
             </select>
           </div>
           <div class="row" style="justify-content:flex-end; margin-bottom:0;">
-            <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya</button>
+            <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya (Cetak Struk)</button>
           </div>
+        </div>
+      </div>
+
+      <div id="modalReceiptStep" class="flow-card" style="display:none;">
+        <div class="flow-step">Langkah 3 — Struk (Finishing)</div>
+        <div id="receiptPrintArea" class="receipt-box"></div>
+        <div class="row" style="justify-content:flex-end; margin-top:12px; margin-bottom:0;">
+          <button type="button" id="receiptPrintBtn" class="ghost">Cetak / Print</button>
+          <button type="button" id="receiptFinishBtn" class="primary">Selesai</button>
         </div>
       </div>
       <div id="modalMsg" class="muted" style="margin-top:8px;"></div>
@@ -745,6 +773,34 @@ ${statusLine}`;
       });
     }
 
+    function buildGroupedMenuHtml(items, attrName) {
+      const groups = CATEGORIES.filter((c) => c.key !== "all");
+      const buckets = new Map(groups.map((g) => [g.key, []]));
+      items.forEach((m) => {
+        const k = detectCategoryKey(m);
+        if (!buckets.has(k)) buckets.set(k, []);
+        buckets.get(k).push(m);
+      });
+      const html = [];
+      for (const g of groups) {
+        const list = buckets.get(g.key) || [];
+        if (!list.length) continue;
+        const tiles = list.map((m) => `
+          <div class="menu-tile">
+            <div>
+              <div class="cat">${m.category || g.label}</div>
+              <div class="name">${m.name}</div>
+            </div>
+            <div class="menu-tile-foot">
+              <span class="price">${fmtRp(m.price || 0)}</span>
+              <button type="button" class="add-menu-btn" ${attrName}="${m.id}">Tambahkan</button>
+            </div>
+          </div>`).join("");
+        html.push(`<div class="cat-group"><div class="cat-group-title">${g.label} (${list.length})</div><div class="menu-grid">${tiles}</div></div>`);
+      }
+      return html.join("");
+    }
+
     function renderModalMenuGrid() {
       const q = ($("modalMenuSearch")?.value || "").trim().toLowerCase();
       const filtered = menuItems.filter((m) => {
@@ -758,17 +814,8 @@ ${statusLine}`;
         grid.innerHTML = '<div class="muted">Menu tidak ditemukan pada kategori ini.</div>';
         return;
       }
-      grid.innerHTML = filtered.map((m) => `
-        <div class="menu-tile">
-          <div>
-            <div class="cat">${m.category || "Menu"}</div>
-            <div class="name">${m.name}</div>
-          </div>
-          <div class="menu-tile-foot">
-            <span class="price">${fmtRp(m.price || 0)}</span>
-            <button type="button" class="add-menu-btn" data-modal-add="${m.id}">Tambahkan</button>
-          </div>
-        </div>`).join("");
+      grid.className = "";
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-modal-add");
       grid.querySelectorAll("[data-modal-add]").forEach((btn) => {
         btn.addEventListener("click", () => addMenuToCart(btn.dataset.modalAdd, "modal"));
       });
@@ -778,7 +825,7 @@ ${statusLine}`;
       if (!posCart.length) return;
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
-      const customerId = $("posLoyaltySelect")?.value || null;
+      const customerId = ($("modalMemberSelect")?.value || $("posLoyaltySelect")?.value || "").trim() || null;
       const selectedCust = customers.find((c) => c.id === customerId);
       const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
 
@@ -846,24 +893,47 @@ ${statusLine}`;
       renderCategoryPills("modalCategoryPills", modalCat, (k) => { modalCat = k; renderCategoryPills("modalCategoryPills", modalCat, arguments.callee); renderModalMenuGrid(); });
       renderModalMenuGrid();
       renderModalCart();
+      renderLoyaltySelect();
       refreshMergeOptions("modalMergeTarget");
       syncFlowVisibility("modal");
-      $("orderModal").classList.add("open");
+      $("modalReceiptStep").style.display = "none"; $("orderModal").classList.add("open");
     });
     $("closeOrderModalBtn")?.addEventListener("click", () => $("orderModal").classList.remove("open"));
     $("modalMenuSearch")?.addEventListener("input", renderModalMenuGrid);
 
-    $("modalBuyFromBtn")?.addEventListener("click", () => {
-      const inp = $("modalBuyFromInput");
-      inp.style.display = "inline-block";
-      inp.focus();
+    function renderReceipt(data) {
+      const area = $("receiptPrintArea");
+      if (!area) return;
+      const itemsHtml = (data.items || []).map((i) =>
+        `<div class="receipt-row"><span>${i.name} x${i.qty}</span><span>${fmtRp(Number(i.price || 0) * Number(i.qty || 1))}</span></div>`
+      ).join("");
+      area.innerHTML = `
+        <div class="receipt-head">
+          <strong>TITIK KUMPUL COFFEE</strong><br/>
+          <span class="muted">Struk Pemesanan</span>
+        </div>
+        <div class="receipt-row"><span>Meja/Sumber</span><span>${data.table || "Takeaway"}</span></div>
+        <div class="receipt-row"><span>Pelanggan</span><span>${data.customerName || "-"}${data.memberId ? ` (ID: ${data.memberId.slice(0,6)})` : ""}</span></div>
+        <div class="receipt-row"><span>Metode</span><span>${data.methodLabel || "-"}</span></div>
+        <div class="receipt-row"><span>Status</span><span>${data.statusLabel || "-"}</span></div>
+        <div style="border-top:1px dashed var(--line); margin:8px 0; padding-top:6px;">${itemsHtml}</div>
+        <div class="receipt-row"><span>Subtotal</span><span>${fmtRp(data.subtotal || 0)}</span></div>
+        <div class="receipt-row"><span>Diskon</span><span>- ${fmtRp(data.discount || 0)}</span></div>
+        <div class="receipt-row receipt-total"><span>Total</span><span>${fmtRp(data.total || 0)}</span></div>
+      `;
+    }
+
+    $("modalBuyBtn")?.addEventListener("click", () => {
+      if (!posCart.length) return;
+      const val = ($("modalBuyFromInput")?.value || "").trim();
+      if (val) $("posTable").value = val;
+      const custVal = ($("modalCustomerInput")?.value || "").trim();
+      if (custVal) $("posCustomer").value = custVal;
+      const memberId = ($("modalMemberSelect")?.value || "").trim();
+      if (memberId && $("posLoyaltySelect")) $("posLoyaltySelect").value = memberId;
       $("modalMethodPanel").style.display = "block";
     });
-    $("modalBuyFromInput")?.addEventListener("input", () => {
-      const val = $("modalBuyFromInput").value.trim();
-      $("modalBuyFromLabel").textContent = val || "Pilih Meja / Sumber";
-      $("posTable").value = val;
-    });
+
     document.querySelectorAll("[data-modal-method]").forEach((b) => {
       b.addEventListener("click", () => {
         document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
@@ -874,8 +944,44 @@ ${statusLine}`;
         syncFlowVisibility("modal");
       });
     });
+
     $("modalNextBtn")?.addEventListener("click", async () => {
-      await executeFlowMethod(modalFlowMethod, $("modalBuyFromInput").value || $("posTable").value, $("modalMergeTarget").value);
+      const snapshotCart = posCart.map((x) => ({ ...x }));
+      const totals = calcTotals();
+      const tableVal = ($("modalBuyFromInput")?.value || $("posTable")?.value || "Takeaway").trim();
+      const custVal = ($("modalCustomerInput")?.value || $("posCustomer")?.value || "-").trim();
+      const methodMap = {
+        direct_pay: { label: "Bayar Langsung", status: "Lunas" },
+        create_order: { label: "Tambah Pesanan", status: "Antrean" },
+        merge_order: { label: "Gabung Pesanan", status: "Digabung" },
+        debt: { label: "Piutang", status: "Piutang" }
+      };
+      const mInfo = methodMap[modalFlowMethod] || { label: modalFlowMethod, status: "-" };
+
+      await executeFlowMethod(modalFlowMethod, tableVal, $("modalMergeTarget")?.value);
+
+      const memberIdVal = ($("modalMemberSelect")?.value || $("posLoyaltySelect")?.value || "").trim();
+      renderReceipt({
+        table: tableVal,
+        customerName: custVal,
+        memberId: memberIdVal,
+        methodLabel: mInfo.label,
+        statusLabel: mInfo.status,
+        items: snapshotCart,
+        ...totals
+      });
+      $("modalFlowBox").style.display = "none";
+      $("modalReceiptStep").style.display = "block";
+    });
+
+    $("receiptPrintBtn")?.addEventListener("click", () => window.print());
+    $("receiptFinishBtn")?.addEventListener("click", () => {
+      $("modalReceiptStep").style.display = "none";
+      modalFlowMethod = "";
+      if ($("modalBuyFromInput")) $("modalBuyFromInput").value = "";
+      if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
+      document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      $("modalMethodPanel").style.display = "none";
       $("orderModal").classList.remove("open");
     });
 
@@ -918,17 +1024,8 @@ ${statusLine}`;
         grid.innerHTML = '<div class="muted">Menu tidak ditemukan.</div>';
         return;
       }
-      grid.innerHTML = filtered.map((m) => `
-        <div class="menu-tile">
-          <div>
-            <div class="cat">${m.category || "Menu"}</div>
-            <div class="name">${m.name}</div>
-          </div>
-          <div class="menu-tile-foot">
-            <span class="price">${fmtRp(m.price || 0)}</span>
-            <button type="button" class="add-menu-btn" data-add-menu="${m.id}">Tambahkan</button>
-          </div>
-        </div>`).join("");
+      grid.className = "";
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-add-menu");
 
       grid.querySelectorAll("[data-add-menu]").forEach((btn) => {
         btn.addEventListener("click", () => addMenuToCart(btn.dataset.addMenu, "pos"));
@@ -1121,11 +1218,21 @@ Pengeluaran: ${fmtRp(exp)}`;
     });
 
     function renderLoyaltySelect() {
+      const optionsHtml = '<option value="">-- ID Member Loyalty (opsional) --</option>' +
+        customers.map((c) => `<option value="${c.id}">${c.name} • ID: ${c.id.slice(0, 6)} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`).join("");
       const sel = $("posLoyaltySelect");
-      const current = sel.value;
-      sel.innerHTML = '<option value="">-- Tanpa Loyalty Card --</option>' +
-        customers.map((c) => `<option value="${c.id}">${c.name} (${c.phoneIntl || "-"}) • ${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS}</option>`).join("");
-      sel.value = current;
+      if (sel) {
+        const current = sel.value;
+        sel.innerHTML = '<option value="">-- Tanpa Loyalty Card --</option>' +
+          customers.map((c) => `<option value="${c.id}">${c.name} (${c.phoneIntl || "-"}) • ${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS}</option>`).join("");
+        sel.value = current;
+      }
+      const mSel = $("modalMemberSelect");
+      if (mSel) {
+        const mCur = mSel.value;
+        mSel.innerHTML = optionsHtml;
+        mSel.value = mCur;
+      }
     }
 
     function renderLoyalty() {
