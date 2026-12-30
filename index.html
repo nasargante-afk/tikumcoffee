@@ -3,37 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Titik Kumpul Coffee — Portal Aplikasi</title>
+  <title>Titik Kumpul Coffee</title>
+  <link rel="icon" href="icon-192.png" />
   <style>
     :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; }
     * { box-sizing: border-box; }
-    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); display:flex; min-height:100vh; align-items:center; justify-content:center; padding:16px; }
-    .wrap { width:100%; max-width:720px; }
-    h1 { margin:0 0 6px; font-size:24px; }
-    p { margin:0 0 20px; color:var(--muted); }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
-    a.card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; transition:transform .12s ease, border-color .12s ease; }
-    a.card:hover { transform:translateY(-2px); border-color:var(--accent); }
-    .title { font-weight:700; font-size:16px; margin-bottom:6px; }
-    .desc { font-size:13px; color:var(--muted); }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:grid; place-items:center; padding:20px; }
+    .wrap { width:100%; max-width:760px; }
+    h1 { margin:0 0 6px; font-size:26px; }
+    p { margin:0 0 18px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+    .card { display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; transition:transform .12s, border-color .12s; }
+    .card:hover { transform:translateY(-2px); border-color:var(--accent); }
+    .title { font-weight:700; font-size:17px; margin-bottom:6px; }
+    .desc { font-size:13px; color:var(--muted); line-height:1.45; }
+    .tag { display:inline-block; margin-top:12px; font-size:12px; font-weight:600; color:var(--accent); }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Titik Kumpul Coffee</h1>
-    <p>Pilih bagian aplikasi yang ingin dibuka:</p>
+    <p>Pilih portal sesuai kebutuhan operasional.</p>
     <div class="grid">
       <a class="card" href="order.html?meja=01">
-        <div class="title">1. Pelanggan</div>
-        <div class="desc">Pesan mandiri via QR & catatan varian.</div>
+        <div class="title">Pemesanan</div>
+        <div class="desc">Menu mandiri pelanggan, varian, dan pemesanan berbasis QR meja.</div>
+        <div class="tag">Buka Order →</div>
       </a>
       <a class="card" href="kasir.html">
-        <div class="title">2. Kasir Operasional</div>
-        <div class="desc">Antrean real-time, POS langsung, piutang & shift.</div>
+        <div class="title">Kasir Operasional</div>
+        <div class="desc">Antrean, input pesanan manual, absen, laporan harian, dan pengeluaran.</div>
+        <div class="tag">Masuk Kasir →</div>
       </a>
       <a class="card" href="owner.html">
-        <div class="title">3. Owner</div>
-        <div class="desc">Omset, HPP, laba kotor, kelola menu & PIN.</div>
+        <div class="title">Portal Owner</div>
+        <div class="desc">Dashboard, kalkulator HPP, daftar bahan, produk, dan cetak QR meja.</div>
+        <div class="tag">Masuk Owner →</div>
       </a>
     </div>
   </div>
