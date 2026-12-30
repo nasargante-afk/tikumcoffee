@@ -75,6 +75,9 @@
     .cat-group { margin-bottom:14px; }
     .cat-group-title { font-size:13px; font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:4px; margin:0 0 8px; }
 
+    .modal-bottom-bar { position:sticky; bottom:-18px; background:#fff; border-top:1px solid var(--line); padding:12px 0 4px; margin-top:12px; display:none; z-index:5; }
+    .modal-bottom-inner { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:var(--soft); border:1px solid var(--line); border-radius:12px; padding:10px 14px; }
+
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
@@ -429,45 +432,43 @@
       <div id="modalCategoryPills" class="cat-pills"></div>
       <div id="modalMenuGrid" class="menu-grid"></div>
 
-      <div class="card" style="margin:12px 0; padding:12px;">
-        <strong>Keranjang Pesanan</strong>
-        <div id="modalCart" class="muted" style="margin-top:6px;">Belum ada item ditambahkan.</div>
+      <div id="modalBottomBar" class="modal-bottom-bar">
+        <div class="modal-bottom-inner">
+          <div style="flex:1; min-width:220px;">
+            <strong id="modalCartSummary">Keranjang (0 item)</strong>
+            <div id="modalCart" class="muted" style="margin-top:4px;"></div>
+          </div>
+          <button type="button" id="modalBuyBtn" class="primary" style="padding:11px 18px; font-size:14px;">Beli</button>
+        </div>
       </div>
 
       <div id="modalFlowBox" class="flow-card" style="display:none;">
-        <div class="flow-step">Langkah 1 — Konfirmasi Beli</div>
-        <div class="row" style="justify-content:space-between;">
-          <div class="row" style="margin:0; flex:1;">
-            <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
-            <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
-            <select id="modalMemberSelect" style="max-width:240px;">
-              <option value="">-- ID Member Loyalty (opsional) --</option>
-            </select>
-          </div>
-          <button type="button" id="modalBuyBtn" class="primary">Beli</button>
+        <div class="flow-step">Metode Pemesanan</div>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
+          <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
+          <select id="modalMemberSelect" style="max-width:240px;">
+            <option value="">-- ID Member Loyalty (opsional) --</option>
+          </select>
         </div>
-
-        <div id="modalMethodPanel" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-          <div class="flow-step">Langkah 2 — Metode Pemesanan</div>
-          <div class="method-grid">
-            <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
-            <button type="button" class="method-btn" data-modal-method="create_order">Tambah Pesanan</button>
-            <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
-            <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
-          </div>
-          <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
-            <select id="modalMergeTarget">
-              <option value="">-- Pilih pesanan aktif untuk digabung --</option>
-            </select>
-          </div>
-          <div class="row" style="justify-content:flex-end; margin-bottom:0;">
-            <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya (Cetak Struk)</button>
-          </div>
+        <div class="method-grid">
+          <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
+          <button type="button" class="method-btn" data-modal-method="create_order">Tambah Pesanan</button>
+          <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
+          <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
+        </div>
+        <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
+          <select id="modalMergeTarget">
+            <option value="">-- Pilih pesanan aktif untuk digabung --</option>
+          </select>
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+          <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya (Cetak Struk)</button>
         </div>
       </div>
 
       <div id="modalReceiptStep" class="flow-card" style="display:none;">
-        <div class="flow-step">Langkah 3 — Struk (Finishing)</div>
+        <div class="flow-step">Struk Pemesanan (Finishing)</div>
         <div id="receiptPrintArea" class="receipt-box"></div>
         <div class="row" style="justify-content:flex-end; margin-top:12px; margin-bottom:0;">
           <button type="button" id="receiptPrintBtn" class="ghost">Cetak / Print</button>
@@ -732,12 +733,21 @@ ${statusLine}`;
 
     function syncFlowVisibility(prefix) {
       const hasItems = posCart.length > 0;
-      const flowBox = $(prefix + "FlowBox");
-      if (!flowBox) return;
-      flowBox.style.display = hasItems ? "block" : "none";
-      const method = prefix === "pos" ? posFlowMethod : modalFlowMethod;
-      const nextBtn = $(prefix === "pos" ? "posNextBtn" : "modalNextBtn");
-      if (nextBtn) nextBtn.disabled = !method;
+      if (prefix === "pos") {
+        const flowBox = $("posFlowBox");
+        if (flowBox) flowBox.style.display = hasItems ? "block" : "none";
+        const nextBtn = $("posNextBtn");
+        if (nextBtn) nextBtn.disabled = !posFlowMethod;
+        return;
+      }
+      if (!hasItems) {
+        if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
+        if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+        modalFlowMethod = "";
+        document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      }
+      const nextBtn = $("modalNextBtn");
+      if (nextBtn) nextBtn.disabled = !modalFlowMethod;
     }
 
     function addMenuToCart(menuId, prefix = "pos") {
@@ -754,11 +764,18 @@ ${statusLine}`;
 
     function renderModalCart() {
       const box = $("modalCart");
+      const bar = $("modalBottomBar");
+      const summary = $("modalCartSummary");
       if (!box) return;
       if (!posCart.length) {
-        box.innerHTML = '<div class="muted">Belum ada item ditambahkan.</div>';
+        if (bar) bar.style.display = "none";
+        box.innerHTML = "";
         return;
       }
+      if (bar) bar.style.display = "block";
+      const totalQty = posCart.reduce((s, x) => s + Number(x.qty || 1), 0);
+      const totalRp = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      if (summary) summary.textContent = `Keranjang (${totalQty} item) • ${fmtRp(totalRp)}`;
       box.innerHTML = posCart.map((it, i) =>
         `<div class="cart-item"><span>${it.name} x${it.qty} (${fmtRp(Number(it.price || 0) * Number(it.qty || 1))})</span><button type="button" class="ghost" data-mrm="${i}">x</button></div>`
       ).join("");
@@ -890,13 +907,20 @@ ${statusLine}`;
 
     // Modal controls
     $("openOrderModalBtn")?.addEventListener("click", () => {
+      modalFlowMethod = "";
+      document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      if ($("modalMethodPanel")) 
+      if ($("modalMergePicker")) $("modalMergePicker").style.display = "none";
+      if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+      if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
+      if ($("modalMsg")) $("modalMsg").textContent = "";
       renderCategoryPills("modalCategoryPills", modalCat, (k) => { modalCat = k; renderCategoryPills("modalCategoryPills", modalCat, arguments.callee); renderModalMenuGrid(); });
       renderModalMenuGrid();
       renderModalCart();
       renderLoyaltySelect();
       refreshMergeOptions("modalMergeTarget");
       syncFlowVisibility("modal");
-      $("modalReceiptStep").style.display = "none"; $("orderModal").classList.add("open");
+      $("orderModal").classList.add("open");
     });
     $("closeOrderModalBtn")?.addEventListener("click", () => $("orderModal").classList.remove("open"));
     $("modalMenuSearch")?.addEventListener("input", renderModalMenuGrid);
@@ -925,13 +949,10 @@ ${statusLine}`;
 
     $("modalBuyBtn")?.addEventListener("click", () => {
       if (!posCart.length) return;
-      const val = ($("modalBuyFromInput")?.value || "").trim();
-      if (val) $("posTable").value = val;
-      const custVal = ($("modalCustomerInput")?.value || "").trim();
-      if (custVal) $("posCustomer").value = custVal;
-      const memberId = ($("modalMemberSelect")?.value || "").trim();
-      if (memberId && $("posLoyaltySelect")) $("posLoyaltySelect").value = memberId;
-      $("modalMethodPanel").style.display = "block";
+      if ($("modalBottomBar")) $("modalBottomBar").style.display = "none";
+      if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
+      if ($("modalFlowBox")) $("modalFlowBox").style.display = "block";
+      syncFlowVisibility("modal");
     });
 
     document.querySelectorAll("[data-modal-method]").forEach((b) => {
@@ -981,7 +1002,7 @@ ${statusLine}`;
       if ($("modalBuyFromInput")) $("modalBuyFromInput").value = "";
       if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
       document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
-      $("modalMethodPanel").style.display = "none";
+      
       $("orderModal").classList.remove("open");
     });
 
