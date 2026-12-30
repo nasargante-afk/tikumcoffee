@@ -71,6 +71,8 @@
         <button data-tab="report">Laporan</button>
         <button data-tab="expenses">Daftar Pengeluaran</button>
         <button data-tab="loyalty">Loyalty</button>
+        <button data-tab="orders">Daftar Pesanan</button>
+        <button data-tab="history">Riwayat Penjualan</button>
         <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
         <a class="link-btn" href="owner.html">Owner</a>
       </div>
@@ -148,14 +150,10 @@
           <h2>Absen Kasir / Barista</h2>
           <div class="row">
             <input id="attName" placeholder="Nama staf" />
-            <select id="attShift" style="max-width:170px;">
+            <select id="attShift" style="max-width:180px;">
               <option value="Shift Pagi">Shift Pagi</option>
               <option value="Shift Sore">Shift Sore</option>
               <option value="Long Shift">Long Shift</option>
-            </select>
-            <select id="attType" style="max-width:160px;">
-              <option value="in">Masuk Shift</option>
-              <option value="out">Pulang Shift</option>
             </select>
             <input id="attNote" placeholder="Catatan (opsional)" />
             <button id="attSubmitBtn" class="primary">Catat Absen</button>
@@ -165,7 +163,7 @@
         <div class="card">
           <h3>Riwayat Absen Terbaru</h3>
           <table>
-            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Jenis</th><th>Catatan</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Catatan</th></tr></thead>
             <tbody id="attBody"></tbody>
           </table>
         </div>
@@ -185,7 +183,7 @@
             </select>
           </div>
           <div class="row">
-            <input id="repSalesTotal" type="number" min="0" placeholder="Jumlah Penjualan (Rp)" />
+            <input id="repSalesTotal" type="number" min="0" placeholder="Jumlah Penjualan (pcs)" />
             <input id="repCash" type="number" min="0" placeholder="Pembayaran Tunai (Rp)" />
             <input id="repNonCash" type="number" min="0" placeholder="Pembayaran Non-Tunai (Rp)" />
           </div>
@@ -199,7 +197,7 @@
 
         <div class="card">
           <div class="grid-kpi" style="margin-bottom:12px;">
-            <div class="kpi"><div class="label">Jumlah Penjualan</div><div id="repSumSales" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Jumlah Penjualan (pcs)</div><div id="repSumSales" class="val">0 pcs</div></div>
             <div class="kpi"><div class="label">Pembayaran Tunai</div><div id="repSumCash" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Pembayaran Non-Tunai</div><div id="repSumNonCash" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Pengeluaran Tanggal Ini</div><div id="repSumExp" class="val">Rp 0</div></div>
@@ -281,6 +279,76 @@
               </tr>
             </thead>
             <tbody id="loyaltyBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-orders" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2 style="margin:0;">Daftar Pesanan</h2>
+            <select id="orderFilterStatus" style="max-width:200px;">
+              <option value="all">Semua Status</option>
+              <option value="pending">Antrean (Pending)</option>
+              <option value="debt">Piutang</option>
+              <option value="paid">Lunas</option>
+            </select>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Meja</th>
+                <th>Pelanggan</th>
+                <th>Item</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="allOrdersBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      
+      <section id="tab-history" class="tab-panel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <h2 style="margin:0;">Riwayat Penjualan (Lunas / Piutang)</h2>
+              <div class="muted">Mencakup transaksi lunas dan piutang (pelanggan lupa bayar / belum ada uang).</div>
+            </div>
+            <div class="row" style="margin:0;">
+              <select id="historyFilterStatus" style="max-width:170px;">
+                <option value="all">Lunas &amp; Piutang</option>
+                <option value="paid">Lunas saja</option>
+                <option value="debt">Piutang saja</option>
+              </select>
+              <input id="historyDate" type="date" style="max-width:180px;" />
+            </div>
+          </div>
+          <div class="grid-kpi" style="margin-bottom:12px;">
+            <div class="kpi"><div class="label">Total Transaksi</div><div id="histCount" class="val">0</div></div>
+            <div class="kpi"><div class="label">Total Item Terjual</div><div id="histQty" class="val">0 pcs</div></div>
+            <div class="kpi"><div class="label">Omset Lunas</div><div id="histOmset" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Piutang Tertahan</div><div id="histDebt" class="val">Rp 0</div></div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Meja</th>
+                <th>Pelanggan</th>
+                <th>Status</th>
+                <th>Metode</th>
+                <th>Item</th>
+                <th>Total</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
           </table>
         </div>
       </section>
@@ -370,6 +438,8 @@ ${statusLine}`;
         $("tab-" + btn.dataset.tab).style.display = "block";
         if (btn.dataset.tab === "report") renderReportSection();
         if (btn.dataset.tab === "loyalty") renderLoyalty();
+        if (btn.dataset.tab === "orders") renderAllOrders();
+        if (btn.dataset.tab === "history") renderSalesHistory();
       });
     });
 
@@ -626,9 +696,8 @@ ${statusLine}`;
           <td>${toTimeStr(a.createdAt)}</td>
           <td>${a.staffName || "-"}</td>
           <td><span class="badge">${a.shift || "Shift Pagi"}</span></td>
-          <td>${a.type === "out" ? "Pulang" : "Masuk"}</td>
           <td>${a.note || "-"}</td>
-        </tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada absen.</td></tr>';
+        </tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada absen.</td></tr>';
     }
 
     function renderExpenses() {
@@ -647,24 +716,24 @@ ${statusLine}`;
       const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
       const dayExp = expenses.filter((e) => toDateStr(e.createdAt) === target);
 
-      const sales = dayReports.reduce((s, r) => s + Number(r.totalSales || 0), 0);
+      const salesPcs = dayReports.reduce((s, r) => s + Number(r.totalSales || 0), 0);
       const cash = dayReports.reduce((s, r) => s + Number(r.cashAmount || 0), 0);
       const nonCash = dayReports.reduce((s, r) => s + Number(r.nonCashAmount || 0), 0);
       const exp = dayExp.reduce((s, e) => s + Number(e.amount || 0), 0);
 
-      $("repSumSales").textContent = fmtRp(sales);
+      $("repSumSales").textContent = `${salesPcs} pcs`;
       $("repSumCash").textContent = fmtRp(cash);
       $("repSumNonCash").textContent = fmtRp(nonCash);
       $("repSumExp").textContent = fmtRp(exp);
 
       const lines = dayReports.map((r) =>
-        `- ${r.shift || "-"} (${r.author || "-"}): Jual ${fmtRp(r.totalSales || 0)} | Tunai ${fmtRp(r.cashAmount || 0)} | Non-Tunai ${fmtRp(r.nonCashAmount || 0)}`
+        `- ${r.shift || "-"} (${r.author || "-"}): Jual ${Number(r.totalSales || 0)} pcs | Tunai ${fmtRp(r.cashAmount || 0)} | Non-Tunai ${fmtRp(r.nonCashAmount || 0)}`
       ).join("\n") || "- Belum ada laporan manual pada tanggal ini";
 
       $("reportText").textContent =
 `LAPORAN MANUAL TITIK KUMPUL COFFEE (${target})
 ${lines}
-Total Penjualan: ${fmtRp(sales)}
+Total Penjualan: ${salesPcs} pcs
 Total Tunai: ${fmtRp(cash)}
 Total Non-Tunai: ${fmtRp(nonCash)}
 Pengeluaran: ${fmtRp(exp)}`;
@@ -805,7 +874,6 @@ Pengeluaran: ${fmtRp(exp)}`;
       await addDoc(collection(db, "attendance"), {
         staffName,
         shift: $("attShift").value,
-        type: $("attType").value,
         note: $("attNote").value.trim(),
         createdAt: serverTimestamp()
       });
@@ -823,12 +891,105 @@ Pengeluaran: ${fmtRp(exp)}`;
       $("expTitle").value = $("expCategory").value = $("expAmount").value = "";
     });
 
+
+    $("historyDate").value = todayStr();
+
+    function renderAllOrders() {
+      const filter = $("orderFilterStatus")?.value || "all";
+      const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const rows = sorted.filter((o) => filter === "all" || o.status === filter);
+      const body = $("allOrdersBody");
+      if (!body) return;
+      body.innerHTML = rows.map((o) => {
+        const badgeClass = o.status === "debt" ? "badge debt" : "badge";
+        const label = o.status === "paid" ? "Lunas" : (o.status === "debt" ? "Piutang" : "Antrean");
+        return `
+          <tr>
+            <td>${toTimeStr(o.createdAt)}</td>
+            <td>${o.table || "-"}</td>
+            <td>${o.customerName || "-"}</td>
+            <td>${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ") || "-"}</td>
+            <td><strong>${fmtRp(o.total || 0)}</strong></td>
+            <td><span class="${badgeClass}">${label}</span></td>
+            <td>
+              ${o.status !== "paid" ? `<button class="primary" data-all-pay="${o.id}">Lunasi</button>` : '<span class="muted">-</span>'}
+            </td>
+          </tr>`;
+      }).join("") || '<tr><td colspan="7" class="muted">Belum ada pesanan.</td></tr>';
+
+      body.querySelectorAll("[data-all-pay]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.allPay;
+          const ord = orders.find((x) => x.id === id);
+          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
+      });
+    }
+
+    function renderSalesHistory() {
+      const target = $("historyDate")?.value || todayStr();
+      const filter = $("historyFilterStatus")?.value || "all";
+
+      const dayOrders = orders.filter((o) => {
+        if (o.status !== "paid" && o.status !== "debt") return false;
+        if (filter !== "all" && o.status !== filter) return false;
+        return toDateStr(o.settledAt || o.createdAt) === target;
+      });
+
+      const sorted = [...dayOrders].sort((a, b) =>
+        ((b.settledAt?.seconds || b.createdAt?.seconds || 0) - (a.settledAt?.seconds || a.createdAt?.seconds || 0))
+      );
+
+      const allDayPaid = orders.filter((o) => o.status === "paid" && toDateStr(o.settledAt || o.createdAt) === target);
+      const allDayDebt = orders.filter((o) => o.status === "debt" && toDateStr(o.settledAt || o.createdAt) === target);
+
+      const totalQty = sorted.reduce((sum, o) => sum + (o.items || []).reduce((s, i) => s + Number(i.qty || 0), 0), 0);
+      const totalOmset = allDayPaid.reduce((sum, o) => sum + Number(o.total || 0), 0);
+      const totalDebt = allDayDebt.reduce((sum, o) => sum + Number(o.total || 0), 0);
+
+      if ($("histCount")) $("histCount").textContent = String(sorted.length);
+      if ($("histQty")) $("histQty").textContent = `${totalQty} pcs`;
+      if ($("histOmset")) $("histOmset").textContent = fmtRp(totalOmset);
+      if ($("histDebt")) $("histDebt").textContent = fmtRp(totalDebt);
+
+      const body = $("historyBody");
+      if (!body) return;
+      body.innerHTML = sorted.map((o) => {
+        const isDebt = o.status === "debt";
+        return `
+          <tr>
+            <td>${toTimeStr(o.settledAt || o.createdAt)}</td>
+            <td>${o.table || "-"}</td>
+            <td>${o.customerName || "-"}</td>
+            <td><span class="badge ${isDebt ? "debt" : ""}">${isDebt ? "Piutang" : "Lunas"}</span></td>
+            <td>${o.paymentMethod || "Cash"}</td>
+            <td>${(o.items || []).map((i) => `${i.name} x${i.qty}`).join(", ") || "-"}</td>
+            <td><strong>${fmtRp(o.total || 0)}</strong></td>
+            <td>${isDebt ? `<button class="primary" data-hist-settle="${o.id}">Lunasi</button>` : '<span class="muted">-</span>'}</td>
+          </tr>`;
+      }).join("") || '<tr><td colspan="8" class="muted">Belum ada transaksi lunas/piutang pada tanggal ini.</td></tr>';
+
+      body.querySelectorAll("[data-hist-settle]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.histSettle;
+          const ord = orders.find((x) => x.id === id);
+          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
+      });
+    }
+
+    $("orderFilterStatus")?.addEventListener("change", renderAllOrders);
+    $("historyDate")?.addEventListener("change", renderSalesHistory);
+    $("historyFilterStatus")?.addEventListener("change", renderSalesHistory);
+
     function startListeners() {
       onSnapshot(collection(db, "menu"), (snap) => {
         menuItems = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.active !== false);
         renderMenuGrid();
       });
-      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); });
+      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderAllOrders(); renderSalesHistory(); });
       onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReportSection(); });
       onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
       onSnapshot(collection(db, "manualReports"), (snap) => { manualReports = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderReportSection(); });
