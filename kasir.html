@@ -15,21 +15,24 @@
     .nav button, .link-btn, a.wa-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; display:inline-block; }
     .nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
     a.wa-btn { background:#1b7a4b; color:#fff; border-color:#1b7a4b; font-weight:600; }
-    main { max-width:1160px; margin:0 auto; padding:16px; }
+    main { max-width:1180px; margin:0 auto; padding:16px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
     h2 { margin:0 0 12px; font-size:18px; }
     h3 { margin:0 0 10px; font-size:15px; }
     .row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center; }
-    input, select { border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; background:#fff; flex:1; min-width:140px; }
+    input, select { border:1px solid var(--line); border-radius:8px; padding:9px 11px; font-size:14px; background:#fff; flex:1; min-width:130px; }
     button.primary { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:600; }
     button.warn { background:var(--warn); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
     button.danger { background:var(--danger); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
     button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
+    .step-btn { width:32px; height:32px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); font-weight:700; font-size:16px; cursor:pointer; }
+    .step-btn.plus { background:#eef6f1; border-color:var(--accent); color:var(--accent); }
+    .step-btn.minus { background:#fdf1f0; border-color:var(--danger); color:var(--danger); }
     table { width:100%; border-collapse:collapse; font-size:14px; }
     th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:middle; }
     .muted { color:var(--muted); font-size:13px; }
     .auth-box { max-width:360px; margin:60px auto; }
-    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:14px; }
     .grid-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
     .kpi { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--soft); }
     .kpi .label { font-size:12px; color:var(--muted); }
@@ -38,6 +41,13 @@
     .badge.debt { background:#fdf3e2; color:var(--warn); }
     .badge.ready { background:#e3f5ec; color:#15693f; }
     .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+    .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; margin-bottom:12px; }
+    .menu-tile { border:1px solid var(--line); border-radius:10px; padding:11px; background:var(--soft); text-align:left; cursor:pointer; transition:border-color .12s, transform .12s; display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
+    .menu-tile:hover { border-color:var(--accent); transform:translateY(-1px); }
+    .menu-tile .cat { font-size:11px; color:var(--muted); }
+    .menu-tile .name { font-weight:700; font-size:14px; line-height:1.25; }
+    .menu-tile .price { font-size:13px; color:var(--accent); font-weight:600; }
+    .summary-line { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; }
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
@@ -67,6 +77,7 @@
     </header>
 
     <main>
+      
       <section id="tab-pos" class="tab-panel">
         <div class="grid-2">
           <div>
@@ -83,11 +94,14 @@
           <div class="card">
             <h2>Input Pesanan Manual (POS)</h2>
             <div class="row">
-              <select id="posMenuSelect"></select>
-              <input id="posQty" type="number" min="1" value="1" style="max-width:90px;" />
-              <button id="posAddBtn" class="primary">+ Tambah</button>
+              <input id="posMenuSearch" placeholder="Cari menu..." />
             </div>
+            <div id="posMenuGrid" class="menu-grid">
+              <div class="muted">Memuat menu...</div>
+            </div>
+
             <div id="posCart" class="muted">Belum ada item.</div>
+
             <div class="row" style="margin-top:10px;">
               <input id="posTable" placeholder="Meja / Takeaway (cth: 01, Bar)" />
               <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
@@ -103,25 +117,42 @@
               </select>
             </div>
             <div class="row">
+              <select id="posDiscountType" style="max-width:120px;">
+                <option value="rp">Diskon Rp</option>
+                <option value="pct">Diskon %</option>
+              </select>
+              <input id="posDiscountVal" type="number" min="0" step="any" placeholder="Nilai diskon (cth: 5000 atau 10)" />
+            </div>
+            <div class="row">
               <input id="posNote" placeholder="Catatan (cth: less sugar, es dikit)" />
             </div>
-            <div class="row" style="justify-content:space-between;">
-              <strong>Total: <span id="posTotal">Rp 0</span></strong>
-              <div class="row" style="margin:0;">
-                <button id="posPayBtn" class="primary">Bayar Lunas</button>
-                <button id="posDebtBtn" class="warn">Catat Piutang</button>
-              </div>
+
+            <div style="margin:8px 0 10px; padding-top:8px; border-top:1px solid var(--line);">
+              <div class="summary-line"><span>Subtotal</span><strong id="posSubtotal">Rp 0</strong></div>
+              <div class="summary-line"><span>Diskon</span><span id="posDiscountAmt">Rp 0</span></div>
+              <div class="summary-line" style="font-size:16px;"><strong>Total Bayar</strong><strong id="posTotal">Rp 0</strong></div>
+            </div>
+
+            <div class="row" style="justify-content:flex-end;">
+              <button id="posPayBtn" class="primary">Bayar Lunas</button>
+              <button id="posDebtBtn" class="warn">Catat Piutang</button>
             </div>
             <div id="posMsg" class="muted" style="margin-top:6px;"></div>
           </div>
         </div>
       </section>
 
+      
       <section id="tab-attendance" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Absen Kasir / Barista</h2>
           <div class="row">
             <input id="attName" placeholder="Nama staf" />
+            <select id="attShift" style="max-width:170px;">
+              <option value="Shift Pagi">Shift Pagi</option>
+              <option value="Shift Sore">Shift Sore</option>
+              <option value="Long Shift">Long Shift</option>
+            </select>
             <select id="attType" style="max-width:160px;">
               <option value="in">Masuk Shift</option>
               <option value="out">Pulang Shift</option>
@@ -134,31 +165,68 @@
         <div class="card">
           <h3>Riwayat Absen Terbaru</h3>
           <table>
-            <thead><tr><th>Waktu</th><th>Nama</th><th>Jenis</th><th>Catatan</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Jenis</th><th>Catatan</th></tr></thead>
             <tbody id="attBody"></tbody>
           </table>
         </div>
       </section>
 
+      
       <section id="tab-report" class="tab-panel" style="display:none;">
         <div class="card">
-          <div class="row" style="justify-content:space-between;">
-            <h2 style="margin:0;">Laporan Harian</h2>
-            <div class="row" style="margin:0;">
-              <input id="reportDate" type="date" />
-              <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
-            </div>
+          <h2>Input Laporan Manual Kasir</h2>
+          <div class="row">
+            <input id="repAuthor" placeholder="Nama Pembuat Laporan" />
+            <input id="repDate" type="date" style="max-width:175px;" />
+            <select id="repShift" style="max-width:170px;">
+              <option value="Shift Pagi">Shift Pagi</option>
+              <option value="Shift Sore">Shift Sore</option>
+              <option value="Long Shift">Long Shift</option>
+            </select>
           </div>
-          <div class="grid-kpi" style="margin:12px 0;">
-            <div class="kpi"><div class="label">Omset Lunas</div><div id="repOmset" class="val">Rp 0</div></div>
-            <div class="kpi"><div class="label">Piutang Baru</div><div id="repDebt" class="val">Rp 0</div></div>
-            <div class="kpi"><div class="label">Pengeluaran</div><div id="repExp" class="val">Rp 0</div></div>
-            <div class="kpi"><div class="label">Kas Bersih (Omset - Exp)</div><div id="repNet" class="val">Rp 0</div></div>
+          <div class="row">
+            <input id="repSalesTotal" type="number" min="0" placeholder="Jumlah Penjualan (Rp)" />
+            <input id="repCash" type="number" min="0" placeholder="Pembayaran Tunai (Rp)" />
+            <input id="repNonCash" type="number" min="0" placeholder="Pembayaran Non-Tunai (Rp)" />
+          </div>
+          <div class="row">
+            <input id="repNote" placeholder="Catatan shift / selisih (opsional)" />
+            <button id="repSaveBtn" class="primary">Simpan Laporan</button>
+            <button id="copyReportBtn" class="ghost">Salin Rekap WA</button>
+          </div>
+          <div id="repMsg" class="muted"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid-kpi" style="margin-bottom:12px;">
+            <div class="kpi"><div class="label">Jumlah Penjualan</div><div id="repSumSales" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pembayaran Tunai</div><div id="repSumCash" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pembayaran Non-Tunai</div><div id="repSumNonCash" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Pengeluaran Tanggal Ini</div><div id="repSumExp" class="val">Rp 0</div></div>
           </div>
           <pre id="reportText" class="report-box"></pre>
         </div>
+
+        <div class="card">
+          <h3>Daftar Laporan Manual Tersimpan</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Shift</th>
+                <th>Pembuat</th>
+                <th>Penjualan</th>
+                <th>Tunai</th>
+                <th>Non-Tunai</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="repBody"></tbody>
+          </table>
+        </div>
       </section>
 
+      
       <section id="tab-expenses" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Daftar Pengeluaran</h2>
@@ -180,10 +248,11 @@
         </div>
       </section>
 
+      
       <section id="tab-loyalty" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Daftar Pelanggan Loyalty Card</h2>
-          <p class="muted">Aturan aktif: <strong>Tanpa minimal transaksi</strong> • Target <strong>10 stempel</strong> = <strong>Gratis 1 Menu (bebas memilih)</strong>.</p>
+          <p class="muted">Aturan aktif: <strong>Tanpa minimal transaksi</strong> • Target <strong>10 stempel</strong> = <strong>Gratis 1 Menu (bebas memilih)</strong>. Tombol <strong>+</strong> / <strong>-</strong> untuk koreksi manual jika diperlukan.</p>
           <div class="row">
             <input id="custName" placeholder="Nama pelanggan" />
             <input id="custPhone" placeholder="No. WA (cth: 0812... atau 62812...)" />
@@ -233,10 +302,11 @@
     let expenses = [];
     let attendance = [];
     let customers = [];
+    let manualReports = [];
     let posCart = [];
 
     const todayStr = () => new Date().toISOString().slice(0, 10);
-    $("reportDate").value = todayStr();
+    $("repDate").value = todayStr();
 
     function toDateStr(ts) {
       if (!ts) return todayStr();
@@ -298,11 +368,12 @@ ${statusLine}`;
         btn.classList.add("active");
         document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
         $("tab-" + btn.dataset.tab).style.display = "block";
-        if (btn.dataset.tab === "report") renderReport();
+        if (btn.dataset.tab === "report") renderReportSection();
         if (btn.dataset.tab === "loyalty") renderLoyalty();
       });
     });
 
+    // Loyalty helpers
     async function awardLoyaltyStamp(orderId, customerId, actor = "kasir") {
       if (!customerId || !orderId) return;
       const orderRef = doc(db, "orders", orderId);
@@ -334,6 +405,35 @@ ${statusLine}`;
       });
     }
 
+    async function adjustStampManual(customerId, delta, actor = "kasir") {
+      const custRef = doc(db, "customers", customerId);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(custRef);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const target = Number(d.targetStamps || TARGET_STAMPS);
+        const current = Number(d.stamps || 0);
+        const nextStamps = Math.max(0, current + delta);
+        const actualDelta = nextStamps - current;
+        if (actualDelta === 0) return;
+
+        tx.update(custRef, {
+          stamps: nextStamps,
+          rewardAvailable: nextStamps >= target,
+          lastStampAt: serverTimestamp()
+        });
+
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId: null,
+          type: actualDelta > 0 ? "manual_add" : "manual_sub",
+          delta: actualDelta,
+          note: actualDelta > 0 ? "Tambah stempel manual (+)" : "Kurangi stempel manual (-)",
+          actor, createdAt: serverTimestamp()
+        });
+      });
+    }
+
     async function redeemReward(customerId, chosenMenuName, actor = "kasir") {
       const custRef = doc(db, "customers", customerId);
       await runTransaction(db, async (tx) => {
@@ -357,39 +457,75 @@ ${statusLine}`;
       });
     }
 
+    // Menu kotak & Diskon (Rp / %)
+    function calcTotals() {
+      const subtotal = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      const discType = $("posDiscountType").value;
+      const discVal = Math.max(0, Number($("posDiscountVal").value || 0));
+      let discount = 0;
+      if (discType === "pct") discount = Math.min(subtotal, Math.round(subtotal * (Math.min(100, discVal) / 100)));
+      else discount = Math.min(subtotal, discVal);
+      const total = Math.max(0, subtotal - discount);
+      return { subtotal, discount, total, discType, discVal };
+    }
+
     function renderPosCart() {
       const box = $("posCart");
       if (!posCart.length) {
         box.innerHTML = '<div class="muted">Belum ada item.</div>';
-        $("posTotal").textContent = fmtRp(0);
-        return;
+      } else {
+        box.innerHTML = "";
+        posCart.forEach((it, i) => {
+          const sub = Number(it.price || 0) * Number(it.qty || 1);
+          const row = document.createElement("div");
+          row.className = "cart-item";
+          row.innerHTML = `<span>${it.name} x${it.qty} (${fmtRp(sub)})</span><button class="ghost" data-rm="${i}">x</button>`;
+          box.appendChild(row);
+        });
+        box.querySelectorAll("[data-rm]").forEach((b) => {
+          b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); });
+        });
       }
-      let total = 0;
-      box.innerHTML = "";
-      posCart.forEach((it, i) => {
-        const sub = Number(it.price || 0) * Number(it.qty || 1);
-        total += sub;
-        const row = document.createElement("div");
-        row.className = "cart-item";
-        row.innerHTML = `<span>${it.name} x${it.qty} (${fmtRp(sub)})</span><button class="ghost" data-rm="${i}">x</button>`;
-        box.appendChild(row);
-      });
-      box.querySelectorAll("[data-rm]").forEach((b) => {
-        b.addEventListener("click", () => { posCart.splice(Number(b.dataset.rm), 1); renderPosCart(); });
-      });
+      const { subtotal, discount, total } = calcTotals();
+      $("posSubtotal").textContent = fmtRp(subtotal);
+      $("posDiscountAmt").textContent = "- " + fmtRp(discount);
       $("posTotal").textContent = fmtRp(total);
     }
 
-    $("posAddBtn").addEventListener("click", () => {
-      const m = menuItems.find((x) => x.id === $("posMenuSelect").value);
-      const qty = Math.max(1, Number($("posQty").value || 1));
-      if (!m) return;
-      const existing = posCart.find((x) => x.id === m.id);
-      if (existing) existing.qty += qty;
-      else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty, recipe: m.recipe || [] });
-      $("posQty").value = 1;
-      renderPosCart();
-    });
+    function renderMenuGrid() {
+      const q = ($("posMenuSearch").value || "").trim().toLowerCase();
+      const filtered = menuItems.filter((m) =>
+        String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q)
+      );
+      const grid = $("posMenuGrid");
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="muted">Menu tidak ditemukan.</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map((m) => `
+        <button type="button" class="menu-tile" data-add-menu="${m.id}">
+          <div>
+            <div class="cat">${m.category || "Menu"}</div>
+            <div class="name">${m.name}</div>
+          </div>
+          <div class="price">${fmtRp(m.price || 0)}</div>
+        </button>`).join("");
+
+      grid.querySelectorAll("[data-add-menu]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const m = menuItems.find((x) => x.id === btn.dataset.addMenu);
+          if (!m) return;
+          const existing = posCart.find((x) => x.id === m.id);
+          if (existing) existing.qty += 1;
+          else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty: 1, recipe: m.recipe || [] });
+          renderPosCart();
+        });
+      });
+    }
+
+    $("posMenuSearch").addEventListener("input", renderMenuGrid);
+    $("posDiscountType").addEventListener("change", renderPosCart);
+    $("posDiscountVal").addEventListener("input", renderPosCart);
 
     async function deductRecipeStock(items) {
       for (const it of items || []) {
@@ -405,7 +541,7 @@ ${statusLine}`;
 
     async function submitPosOrder(status) {
       if (!posCart.length) { $("posMsg").textContent = "Keranjang masih kosong."; return; }
-      const total = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
+      const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
       const customerId = $("posLoyaltySelect").value || null;
       const selectedCust = customers.find((c) => c.id === customerId);
@@ -417,7 +553,13 @@ ${statusLine}`;
         loyaltyStamped: false,
         note: $("posNote").value.trim(),
         items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
-        total, hppTotal, status,
+        subtotal,
+        discountType: discType,
+        discountValue: discVal,
+        discountAmount: discount,
+        total,
+        hppTotal,
+        status,
         paymentMethod: $("posMethod").value,
         source: "kasir",
         createdAt: serverTimestamp(),
@@ -429,7 +571,7 @@ ${statusLine}`;
         if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
       }
       posCart = [];
-      $("posTable").value = $("posCustomer").value = $("posNote").value = "";
+      $("posTable").value = $("posCustomer").value = $("posNote").value = $("posDiscountVal").value = "";
       $("posLoyaltySelect").value = "";
       renderPosCart();
       $("posMsg").textContent = status === "paid" ? "Pesanan lunas tersimpan." : "Piutang tercatat.";
@@ -478,9 +620,15 @@ ${statusLine}`;
     }
 
     function renderAttendance() {
-      const sorted = [...attendance].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 30);
+      const sorted = [...attendance].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 40);
       $("attBody").innerHTML = sorted.map((a) => `
-        <tr><td>${toTimeStr(a.createdAt)}</td><td>${a.staffName || "-"}</td><td>${a.type === "out" ? "Pulang" : "Masuk"}</td><td>${a.note || "-"}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada absen.</td></tr>';
+        <tr>
+          <td>${toTimeStr(a.createdAt)}</td>
+          <td>${a.staffName || "-"}</td>
+          <td><span class="badge">${a.shift || "Shift Pagi"}</span></td>
+          <td>${a.type === "out" ? "Pulang" : "Masuk"}</td>
+          <td>${a.note || "-"}</td>
+        </tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada absen.</td></tr>';
     }
 
     function renderExpenses() {
@@ -494,38 +642,72 @@ ${statusLine}`;
       document.querySelectorAll("[data-del-exp]").forEach((b) => b.addEventListener("click", () => deleteDoc(doc(db, "expenses", b.dataset.delExp))));
     }
 
-    function renderReport() {
-      const target = $("reportDate").value || todayStr();
-      const dayPaid = orders.filter((o) => o.status === "paid" && toDateStr(o.settledAt || o.createdAt) === target);
-      const dayDebt = orders.filter((o) => o.status === "debt" && toDateStr(o.createdAt) === target);
+    function renderReportSection() {
+      const target = $("repDate").value || todayStr();
+      const dayReports = manualReports.filter((r) => (r.date || toDateStr(r.createdAt)) === target);
       const dayExp = expenses.filter((e) => toDateStr(e.createdAt) === target);
 
-      const omset = dayPaid.reduce((s, o) => s + Number(o.total || 0), 0);
-      const debt = dayDebt.reduce((s, o) => s + Number(o.total || 0), 0);
+      const sales = dayReports.reduce((s, r) => s + Number(r.totalSales || 0), 0);
+      const cash = dayReports.reduce((s, r) => s + Number(r.cashAmount || 0), 0);
+      const nonCash = dayReports.reduce((s, r) => s + Number(r.nonCashAmount || 0), 0);
       const exp = dayExp.reduce((s, e) => s + Number(e.amount || 0), 0);
-      const net = omset - exp;
 
-      $("repOmset").textContent = fmtRp(omset);
-      $("repDebt").textContent = fmtRp(debt);
-      $("repExp").textContent = fmtRp(exp);
-      $("repNet").textContent = fmtRp(net);
+      $("repSumSales").textContent = fmtRp(sales);
+      $("repSumCash").textContent = fmtRp(cash);
+      $("repSumNonCash").textContent = fmtRp(nonCash);
+      $("repSumExp").textContent = fmtRp(exp);
 
-      const byMethod = {};
-      for (const o of dayPaid) {
-        const k = o.paymentMethod || "Cash";
-        byMethod[k] = (byMethod[k] || 0) + Number(o.total || 0);
-      }
-      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("\n") || "- Tidak ada";
+      const lines = dayReports.map((r) =>
+        `- ${r.shift || "-"} (${r.author || "-"}): Jual ${fmtRp(r.totalSales || 0)} | Tunai ${fmtRp(r.cashAmount || 0)} | Non-Tunai ${fmtRp(r.nonCashAmount || 0)}`
+      ).join("\n") || "- Belum ada laporan manual pada tanggal ini";
 
       $("reportText").textContent =
-`LAPORAN TITIK KUMPUL COFFEE (${target})
-Transaksi Lunas: ${dayPaid.length} | Omset: ${fmtRp(omset)}
-Rincian Metode:
-${methodLines}
-Piutang Baru: ${fmtRp(debt)}
-Pengeluaran: ${fmtRp(exp)}
-Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
+`LAPORAN MANUAL TITIK KUMPUL COFFEE (${target})
+${lines}
+Total Penjualan: ${fmtRp(sales)}
+Total Tunai: ${fmtRp(cash)}
+Total Non-Tunai: ${fmtRp(nonCash)}
+Pengeluaran: ${fmtRp(exp)}`;
+
+      const sortedAll = [...manualReports].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      $("repBody").innerHTML = sortedAll.map((r) => `
+        <tr>
+          <td>${r.date || toDateStr(r.createdAt)}</td>
+          <td>${r.shift || "-"}</td>
+          <td><strong>${r.author || "-"}</strong></td>
+          <td>${fmtRp(r.totalSales || 0)}</td>
+          <td>${fmtRp(r.cashAmount || 0)}</td>
+          <td>${fmtRp(r.nonCashAmount || 0)}</td>
+          <td><button class="danger" data-del-rep="${r.id}">Hapus</button></td>
+        </tr>`).join("") || '<tr><td colspan="7" class="muted">Belum ada laporan manual.</td></tr>';
+
+      document.querySelectorAll("[data-del-rep]").forEach((b) => {
+        b.addEventListener("click", () => deleteDoc(doc(db, "manualReports", b.dataset.delRep)));
+      });
     }
+
+    $("repSaveBtn").addEventListener("click", async () => {
+      const author = $("repAuthor").value.trim();
+      const date = $("repDate").value || todayStr();
+      const shift = $("repShift").value;
+      const totalSales = Number($("repSalesTotal").value || 0);
+      const cashAmount = Number($("repCash").value || 0);
+      const nonCashAmount = Number($("repNonCash").value || 0);
+      const note = $("repNote").value.trim();
+
+      if (!author) { $("repMsg").textContent = "Isi Nama Pembuat Laporan."; return; }
+      await addDoc(collection(db, "manualReports"), {
+        author, date, shift, totalSales, cashAmount, nonCashAmount, note, createdAt: serverTimestamp()
+      });
+      $("repSalesTotal").value = $("repCash").value = $("repNonCash").value = $("repNote").value = "";
+      $("repMsg").textContent = "Laporan manual tersimpan.";
+    });
+
+    $("repDate").addEventListener("change", renderReportSection);
+    $("copyReportBtn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText($("reportText").textContent);
+      alert("Rekap laporan disalin.");
+    });
 
     function renderLoyaltySelect() {
       const sel = $("posLoyaltySelect");
@@ -554,7 +736,13 @@ Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
           <tr>
             <td><strong>${c.name}</strong></td>
             <td>${c.phoneIntl || "-"}</td>
-            <td>${stamps}/${target}</td>
+            <td>
+              <div class="row" style="margin:0; gap:6px;">
+                <button type="button" class="step-btn minus" data-step="${c.id}" data-delta="-1" title="Kurangi 1 stempel">-</button>
+                <strong>${stamps}/${target}</strong>
+                <button type="button" class="step-btn plus" data-step="${c.id}" data-delta="1" title="Tambah 1 stempel">+</button>
+              </div>
+            </td>
             <td>${c.totalOrders || 0}</td>
             <td><span class="badge ${ready ? "ready" : ""}">${ready ? "Reward Tersedia" : "Belum"}</span></td>
             <td>
@@ -565,6 +753,18 @@ Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
             </td>
           </tr>`;
       }).join("");
+
+      body.querySelectorAll("[data-step]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const delta = Number(btn.dataset.delta || 0);
+          btn.disabled = true;
+          try {
+            await adjustStampManual(btn.dataset.step, delta, "kasir");
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
 
       body.querySelectorAll("[data-redeem]").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -598,16 +798,17 @@ Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
     });
 
     $("custSearch").addEventListener("input", renderLoyalty);
-    $("reportDate").addEventListener("change", renderReport);
-    $("copyReportBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText($("reportText").textContent);
-      alert("Rekap laporan disalin.");
-    });
 
     $("attSubmitBtn").addEventListener("click", async () => {
       const staffName = $("attName").value.trim();
       if (!staffName) return;
-      await addDoc(collection(db, "attendance"), { staffName, type: $("attType").value, note: $("attNote").value.trim(), createdAt: serverTimestamp() });
+      await addDoc(collection(db, "attendance"), {
+        staffName,
+        shift: $("attShift").value,
+        type: $("attType").value,
+        note: $("attNote").value.trim(),
+        createdAt: serverTimestamp()
+      });
       $("attName").value = $("attNote").value = "";
       $("attMsg").textContent = "Absen tercatat.";
     });
@@ -625,11 +826,12 @@ Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
     function startListeners() {
       onSnapshot(collection(db, "menu"), (snap) => {
         menuItems = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.active !== false);
-        $("posMenuSelect").innerHTML = menuItems.map((m) => `<option value="${m.id}">${m.name} (${fmtRp(m.price || 0)})</option>`).join("");
+        renderMenuGrid();
       });
-      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderReport(); });
-      onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReport(); });
+      onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); });
+      onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReportSection(); });
       onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
+      onSnapshot(collection(db, "manualReports"), (snap) => { manualReports = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderReportSection(); });
       onSnapshot(collection(db, "customers"), (snap) => {
         customers = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
         renderLoyaltySelect();
