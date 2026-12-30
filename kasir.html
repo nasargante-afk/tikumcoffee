@@ -515,8 +515,7 @@ ${statusLine}`;
         const k = o.paymentMethod || "Cash";
         byMethod[k] = (byMethod[k] || 0) + Number(o.total || 0);
       }
-      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("
-") || "- Tidak ada";
+      const methodLines = Object.entries(byMethod).map(([k, v]) => `- ${k}: ${fmtRp(v)}`).join("\n") || "- Tidak ada";
 
       $("reportText").textContent =
 `LAPORAN TITIK KUMPUL COFFEE (${target})
