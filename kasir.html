@@ -48,6 +48,20 @@
     .menu-tile .name { font-weight:700; font-size:14px; line-height:1.25; }
     .menu-tile .price { font-size:13px; color:var(--accent); font-weight:600; }
     .summary-line { display:flex; justify-content:space-between; font-size:14px; padding:3px 0; }
+    .cat-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+    .cat-pill { border:1px solid var(--line); background:#fff; color:var(--ink); padding:6px 11px; border-radius:999px; cursor:pointer; font-size:12px; font-weight:600; }
+    .cat-pill.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .menu-tile-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; }
+    .add-menu-btn { background:var(--accent); color:#fff; border:0; border-radius:7px; padding:5px 9px; font-size:12px; font-weight:600; cursor:pointer; }
+    .flow-card { border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--soft); margin-top:10px; }
+    .flow-step { font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+    .method-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin:8px 0; }
+    .method-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:10px; border-radius:9px; cursor:pointer; font-weight:600; font-size:13px; text-align:center; }
+    .method-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:50; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal-box { background:#fff; border:1px solid var(--line); border-radius:14px; max-width:780px; width:100%; max-height:90vh; overflow:auto; padding:18px; }
+
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
 </head>
@@ -66,6 +80,7 @@
     <header>
       <div class="brand">Titik Kumpul — Kasir Operasional</div>
       <div class="nav">
+        <button id="openOrderModalBtn" type="button" class="primary" style="padding:7px 12px; font-size:13px;">Pesan</button>
         <button data-tab="pos" class="active">Pesanan &amp; Manual</button>
         <button data-tab="attendance">Absen</button>
         <button data-tab="report">Laporan</button>
@@ -98,8 +113,37 @@
             <div class="row">
               <input id="posMenuSearch" placeholder="Cari menu..." />
             </div>
+            <div id="posCategoryPills" class="cat-pills"></div>
             <div id="posMenuGrid" class="menu-grid">
               <div class="muted">Memuat menu...</div>
+            </div>
+
+            <div id="posFlowBox" class="flow-card" style="display:none;">
+              <div class="flow-step">Alur Pemesanan</div>
+              <div id="posBuyFromRow" class="row" style="margin-bottom:8px;">
+                <button type="button" id="posBuyFromBtn" class="ghost">Beli Dari: <span id="posBuyFromLabel">Pilih Meja / Takeaway</span></button>
+                <input id="posBuyFromInput" placeholder="Ketik meja/sumber (cth: Meja 01, Bar, WA)" style="display:none; max-width:240px;" />
+              </div>
+
+              <div id="posMethodPanel" style="display:none;">
+                <div class="muted" style="margin-bottom:4px;">Pilih Metode Pemesanan:</div>
+                <div class="method-grid">
+                  <button type="button" class="method-btn" data-flow-method="direct_pay">Bayar Langsung</button>
+                  <button type="button" class="method-btn" data-flow-method="create_order">Buat Pesanan</button>
+                  <button type="button" class="method-btn" data-flow-method="debt">Piutang</button>
+                  <button type="button" class="method-btn" data-flow-method="merge_order">Gabung Pesanan</button>
+                </div>
+
+                <div id="posMergePicker" style="display:none; margin-bottom:8px;">
+                  <select id="posMergeTarget">
+                    <option value="">-- Pilih pesanan aktif untuk digabung --</option>
+                  </select>
+                </div>
+
+                <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+                  <button type="button" id="posNextBtn" class="primary" disabled>Selanjutnya</button>
+                </div>
+              </div>
             </div>
 
             <div id="posCart" class="muted">Belum ada item.</div>
@@ -355,6 +399,57 @@
     </main>
   </div>
 
+
+  <div id="orderModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0;">Menu Pesan</h2>
+          <div class="muted">Pilih kategori, klik <strong>Tambahkan</strong>, lalu atur <strong>Beli Dari</strong> &amp; metode pemesanan.</div>
+        </div>
+        <button type="button" id="closeOrderModalBtn" class="ghost">Tutup</button>
+      </div>
+
+      <div class="row">
+        <input id="modalMenuSearch" placeholder="Cari menu di modal..." />
+      </div>
+      <div id="modalCategoryPills" class="cat-pills"></div>
+      <div id="modalMenuGrid" class="menu-grid"></div>
+
+      <div class="card" style="margin:12px 0; padding:12px;">
+        <strong>Keranjang Pesanan</strong>
+        <div id="modalCart" class="muted" style="margin-top:6px;">Belum ada item ditambahkan.</div>
+      </div>
+
+      <div id="modalFlowBox" class="flow-card" style="display:none;">
+        <div class="flow-step">Langkah Pemesanan</div>
+        <div class="row">
+          <button type="button" id="modalBuyFromBtn" class="ghost">Beli Dari: <span id="modalBuyFromLabel">Pilih Meja / Sumber</span></button>
+          <input id="modalBuyFromInput" placeholder="Contoh: Meja 02, Kasir, Takeaway" style="display:none; max-width:240px;" />
+        </div>
+
+        <div id="modalMethodPanel" style="display:none;">
+          <div class="muted" style="margin-bottom:4px;">Metode Pemesanan:</div>
+          <div class="method-grid">
+            <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
+            <button type="button" class="method-btn" data-modal-method="create_order">Buat Pesanan</button>
+            <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
+            <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
+          </div>
+          <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
+            <select id="modalMergeTarget">
+              <option value="">-- Pilih pesanan aktif untuk digabung --</option>
+            </select>
+          </div>
+          <div class="row" style="justify-content:flex-end; margin-bottom:0;">
+            <button type="button" id="modalNextBtn" class="primary" disabled>Selanjutnya</button>
+          </div>
+        </div>
+      </div>
+      <div id="modalMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
     import {
@@ -562,34 +657,281 @@ ${statusLine}`;
       $("posTotal").textContent = fmtRp(total);
     }
 
+
+    const CATEGORIES = [
+      { key: "all", label: "Semua" },
+      { key: "kopi_klasik", label: "Kopi Klasik" },
+      { key: "es_kopi", label: "Es Kopi" },
+      { key: "non_kopi_tea", label: "Non Kopi & Tea" },
+      { key: "snack", label: "Snack" },
+      { key: "lainnya", label: "Lainnya" }
+    ];
+
+    let activeCat = "all";
+    let modalCat = "all";
+    let posFlowMethod = "";
+    let modalFlowMethod = "";
+
+    function detectCategoryKey(m) {
+      const raw = String(m.category || "").toLowerCase().trim();
+      const name = String(m.name || "").toLowerCase().trim();
+      const hay = `${raw} ${name}`;
+      if (hay.includes("es kopi") || hay.includes("ice coffee") || hay.includes("iced")) return "es_kopi";
+      if (hay.includes("kopi klasik") || hay.includes("klasik") || hay.includes("espresso") || hay.includes("tubruk") || hay.includes("v60") || hay.includes("kopi")) return "kopi_klasik";
+      if (hay.includes("non kopi") || hay.includes("non-kopi") || hay.includes("tea") || hay.includes("teh") || hay.includes("matcha") || hay.includes("coklat") || hay.includes("susu")) return "non_kopi_tea";
+      if (hay.includes("snack") || hay.includes("goreng") || hay.includes("roti") || hay.includes("kentang") || hay.includes("cemilan")) return "snack";
+      return "lainnya";
+    }
+
+    function renderCategoryPills(containerId, currentKey, onPick) {
+      const box = $(containerId);
+      if (!box) return;
+      box.innerHTML = CATEGORIES.map((c) =>
+        `<button type="button" class="cat-pill ${currentKey === c.key ? "active" : ""}" data-cat="${c.key}">${c.label}</button>`
+      ).join("");
+      box.querySelectorAll("[data-cat]").forEach((b) => {
+        b.addEventListener("click", () => onPick(b.dataset.cat));
+      });
+    }
+
+    function refreshMergeOptions(selectId) {
+      const sel = $(selectId);
+      if (!sel) return;
+      const activeOrders = orders.filter((o) => o.status === "pending" || o.status === "debt");
+      sel.innerHTML = '<option value="">-- Pilih pesanan aktif untuk digabung --</option>' +
+        activeOrders.map((o) => `<option value="${o.id}">Meja ${o.table || "-"} • ${o.customerName || "-"} (${fmtRp(o.total || 0)})</option>`).join("");
+    }
+
+    function syncFlowVisibility(prefix) {
+      const hasItems = posCart.length > 0;
+      const flowBox = $(prefix + "FlowBox");
+      if (!flowBox) return;
+      flowBox.style.display = hasItems ? "block" : "none";
+      const method = prefix === "pos" ? posFlowMethod : modalFlowMethod;
+      const nextBtn = $(prefix === "pos" ? "posNextBtn" : "modalNextBtn");
+      if (nextBtn) nextBtn.disabled = !method;
+    }
+
+    function addMenuToCart(menuId, prefix = "pos") {
+      const m = menuItems.find((x) => x.id === menuId);
+      if (!m) return;
+      const existing = posCart.find((x) => x.id === m.id);
+      if (existing) existing.qty += 1;
+      else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty: 1, recipe: m.recipe || [] });
+      renderPosCart();
+      renderModalCart();
+      syncFlowVisibility("pos");
+      syncFlowVisibility("modal");
+    }
+
+    function renderModalCart() {
+      const box = $("modalCart");
+      if (!box) return;
+      if (!posCart.length) {
+        box.innerHTML = '<div class="muted">Belum ada item ditambahkan.</div>';
+        return;
+      }
+      box.innerHTML = posCart.map((it, i) =>
+        `<div class="cart-item"><span>${it.name} x${it.qty} (${fmtRp(Number(it.price || 0) * Number(it.qty || 1))})</span><button type="button" class="ghost" data-mrm="${i}">x</button></div>`
+      ).join("");
+      box.querySelectorAll("[data-mrm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          posCart.splice(Number(b.dataset.mrm), 1);
+          renderPosCart();
+          renderModalCart();
+          syncFlowVisibility("pos");
+          syncFlowVisibility("modal");
+        });
+      });
+    }
+
+    function renderModalMenuGrid() {
+      const q = ($("modalMenuSearch")?.value || "").trim().toLowerCase();
+      const filtered = menuItems.filter((m) => {
+        const matchQ = String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q);
+        const matchCat = modalCat === "all" || detectCategoryKey(m) === modalCat;
+        return matchQ && matchCat;
+      });
+      const grid = $("modalMenuGrid");
+      if (!grid) return;
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="muted">Menu tidak ditemukan pada kategori ini.</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map((m) => `
+        <div class="menu-tile">
+          <div>
+            <div class="cat">${m.category || "Menu"}</div>
+            <div class="name">${m.name}</div>
+          </div>
+          <div class="menu-tile-foot">
+            <span class="price">${fmtRp(m.price || 0)}</span>
+            <button type="button" class="add-menu-btn" data-modal-add="${m.id}">Tambahkan</button>
+          </div>
+        </div>`).join("");
+      grid.querySelectorAll("[data-modal-add]").forEach((btn) => {
+        btn.addEventListener("click", () => addMenuToCart(btn.dataset.modalAdd, "modal"));
+      });
+    }
+
+    async function executeFlowMethod(method, sourceLabel, mergeOrderId) {
+      if (!posCart.length) return;
+      const { subtotal, discount, total, discType, discVal } = calcTotals();
+      const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
+      const customerId = $("posLoyaltySelect")?.value || null;
+      const selectedCust = customers.find((c) => c.id === customerId);
+      const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
+
+      if (method === "merge_order") {
+        if (!mergeOrderId) {
+          alert("Pilih pesanan aktif yang ingin digabung.");
+          return;
+        }
+        const targetOrd = orders.find((o) => o.id === mergeOrderId);
+        if (!targetOrd) return;
+        const mergedItems = [...(targetOrd.items || []), ...posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty }))];
+        const mergedTotal = Number(targetOrd.total || 0) + total;
+        await updateDoc(doc(db, "orders", mergeOrderId), {
+          items: mergedItems,
+          total: mergedTotal,
+          hppTotal: Number(targetOrd.hppTotal || 0) + hppTotal,
+          updatedAt: serverTimestamp()
+        });
+        posCart = [];
+        renderPosCart();
+        renderModalCart();
+        syncFlowVisibility("pos");
+        syncFlowVisibility("modal");
+        $("posMsg").textContent = `Pesanan berhasil digabung ke Meja ${targetOrd.table || "-"}.`;
+        return;
+      }
+
+      const status = method === "debt" ? "debt" : (method === "direct_pay" ? "paid" : "pending");
+      const payload = {
+        table: tableLabel,
+        customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
+        customerId,
+        loyaltyStamped: false,
+        note: $("posNote").value.trim(),
+        items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
+        subtotal,
+        discountType: discType,
+        discountValue: discVal,
+        discountAmount: discount,
+        total,
+        hppTotal,
+        status,
+        paymentMethod: $("posMethod").value,
+        source: "kasir",
+        createdAt: serverTimestamp(),
+        settledAt: status === "paid" ? serverTimestamp() : null
+      };
+      const ref = await addDoc(collection(db, "orders"), payload);
+      if (status === "paid") {
+        await deductRecipeStock(posCart);
+        if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
+      }
+      posCart = [];
+      renderPosCart();
+      renderModalCart();
+      syncFlowVisibility("pos");
+      syncFlowVisibility("modal");
+      const msg = status === "paid" ? "Pembayaran langsung tersimpan (Lunas)." : (status === "debt" ? "Piutang tercatat." : "Pesanan dibuat (Antrean).");
+      $("posMsg").textContent = msg;
+      if ($("modalMsg")) $("modalMsg").textContent = msg;
+    }
+
+    // Modal controls
+    $("openOrderModalBtn")?.addEventListener("click", () => {
+      renderCategoryPills("modalCategoryPills", modalCat, (k) => { modalCat = k; renderCategoryPills("modalCategoryPills", modalCat, arguments.callee); renderModalMenuGrid(); });
+      renderModalMenuGrid();
+      renderModalCart();
+      refreshMergeOptions("modalMergeTarget");
+      syncFlowVisibility("modal");
+      $("orderModal").classList.add("open");
+    });
+    $("closeOrderModalBtn")?.addEventListener("click", () => $("orderModal").classList.remove("open"));
+    $("modalMenuSearch")?.addEventListener("input", renderModalMenuGrid);
+
+    $("modalBuyFromBtn")?.addEventListener("click", () => {
+      const inp = $("modalBuyFromInput");
+      inp.style.display = "inline-block";
+      inp.focus();
+      $("modalMethodPanel").style.display = "block";
+    });
+    $("modalBuyFromInput")?.addEventListener("input", () => {
+      const val = $("modalBuyFromInput").value.trim();
+      $("modalBuyFromLabel").textContent = val || "Pilih Meja / Sumber";
+      $("posTable").value = val;
+    });
+    document.querySelectorAll("[data-modal-method]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        modalFlowMethod = b.dataset.modalMethod;
+        $("modalMergePicker").style.display = modalFlowMethod === "merge_order" ? "block" : "none";
+        refreshMergeOptions("modalMergeTarget");
+        syncFlowVisibility("modal");
+      });
+    });
+    $("modalNextBtn")?.addEventListener("click", async () => {
+      await executeFlowMethod(modalFlowMethod, $("modalBuyFromInput").value || $("posTable").value, $("modalMergeTarget").value);
+      $("orderModal").classList.remove("open");
+    });
+
+    // Inline POS flow controls
+    $("posBuyFromBtn")?.addEventListener("click", () => {
+      const inp = $("posBuyFromInput");
+      inp.style.display = "inline-block";
+      inp.focus();
+      $("posMethodPanel").style.display = "block";
+    });
+    $("posBuyFromInput")?.addEventListener("input", () => {
+      const val = $("posBuyFromInput").value.trim();
+      $("posBuyFromLabel").textContent = val || "Pilih Meja / Takeaway";
+      $("posTable").value = val;
+    });
+    document.querySelectorAll("[data-flow-method]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-flow-method]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        posFlowMethod = b.dataset.flowMethod;
+        $("posMergePicker").style.display = posFlowMethod === "merge_order" ? "block" : "none";
+        refreshMergeOptions("posMergeTarget");
+        syncFlowVisibility("pos");
+      });
+    });
+    $("posNextBtn")?.addEventListener("click", async () => {
+      await executeFlowMethod(posFlowMethod, $("posBuyFromInput").value || $("posTable").value, $("posMergeTarget").value);
+    });
+
     function renderMenuGrid() {
+      renderCategoryPills("posCategoryPills", activeCat, (k) => { activeCat = k; renderMenuGrid(); });
       const q = ($("posMenuSearch").value || "").trim().toLowerCase();
-      const filtered = menuItems.filter((m) =>
-        String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q)
-      );
+      const filtered = menuItems.filter((m) => {
+        const matchQ = String(m.name || "").toLowerCase().includes(q) || String(m.category || "").toLowerCase().includes(q);
+        const matchCat = activeCat === "all" || detectCategoryKey(m) === activeCat;
+        return matchQ && matchCat;
+      });
       const grid = $("posMenuGrid");
       if (!filtered.length) {
         grid.innerHTML = '<div class="muted">Menu tidak ditemukan.</div>';
         return;
       }
       grid.innerHTML = filtered.map((m) => `
-        <button type="button" class="menu-tile" data-add-menu="${m.id}">
+        <div class="menu-tile">
           <div>
             <div class="cat">${m.category || "Menu"}</div>
             <div class="name">${m.name}</div>
           </div>
-          <div class="price">${fmtRp(m.price || 0)}</div>
-        </button>`).join("");
+          <div class="menu-tile-foot">
+            <span class="price">${fmtRp(m.price || 0)}</span>
+            <button type="button" class="add-menu-btn" data-add-menu="${m.id}">Tambahkan</button>
+          </div>
+        </div>`).join("");
 
       grid.querySelectorAll("[data-add-menu]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const m = menuItems.find((x) => x.id === btn.dataset.addMenu);
-          if (!m) return;
-          const existing = posCart.find((x) => x.id === m.id);
-          if (existing) existing.qty += 1;
-          else posCart.push({ id: m.id, name: m.name, price: Number(m.price || 0), hpp: Number(m.hpp || 0), qty: 1, recipe: m.recipe || [] });
-          renderPosCart();
-        });
+        btn.addEventListener("click", () => addMenuToCart(btn.dataset.addMenu, "pos"));
       });
     }
 
