@@ -12,9 +12,10 @@
     header { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
     .brand { font-weight:700; font-size:17px; }
     .nav { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .nav button, .link-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; }
+    .nav button, .link-btn, a.wa-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; text-decoration:none; display:inline-block; }
     .nav button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-    main { max-width:1120px; margin:0 auto; padding:16px; }
+    a.wa-btn { background:#1b7a4b; color:#fff; border-color:#1b7a4b; font-weight:600; }
+    main { max-width:1160px; margin:0 auto; padding:16px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
     h2 { margin:0 0 12px; font-size:18px; }
     h3 { margin:0 0 10px; font-size:15px; }
@@ -25,7 +26,7 @@
     button.danger { background:var(--danger); color:#fff; border:0; border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
     button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:7px 11px; cursor:pointer; font-size:13px; }
     table { width:100%; border-collapse:collapse; font-size:14px; }
-    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:top; }
+    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:middle; }
     .muted { color:var(--muted); font-size:13px; }
     .auth-box { max-width:360px; margin:60px auto; }
     .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
@@ -35,6 +36,7 @@
     .kpi .val { font-size:19px; font-weight:700; margin-top:4px; }
     .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef3f0; color:var(--accent); font-weight:600; }
     .badge.debt { background:#fdf3e2; color:var(--warn); }
+    .badge.ready { background:#e3f5ec; color:#15693f; }
     .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
@@ -58,12 +60,14 @@
         <button data-tab="attendance">Absen</button>
         <button data-tab="report">Laporan</button>
         <button data-tab="expenses">Daftar Pengeluaran</button>
+        <button data-tab="loyalty">Loyalty</button>
         <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
         <a class="link-btn" href="owner.html">Owner</a>
       </div>
     </header>
 
     <main>
+      
       <section id="tab-pos" class="tab-panel">
         <div class="grid-2">
           <div>
@@ -90,12 +94,17 @@
               <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
             </div>
             <div class="row">
-              <input id="posNote" placeholder="Catatan (cth: less sugar, es dikit)" />
+              <select id="posLoyaltySelect">
+                <option value="">-- Tanpa Loyalty Card --</option>
+              </select>
               <select id="posMethod" style="max-width:150px;">
                 <option value="Cash">Cash</option>
                 <option value="QRIS">QRIS</option>
                 <option value="Transfer">Transfer</option>
               </select>
+            </div>
+            <div class="row">
+              <input id="posNote" placeholder="Catatan (cth: less sugar, es dikit)" />
             </div>
             <div class="row" style="justify-content:space-between;">
               <strong>Total: <span id="posTotal">Rp 0</span></strong>
@@ -109,6 +118,7 @@
         </div>
       </section>
 
+      
       <section id="tab-attendance" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Absen Kasir / Barista</h2>
@@ -132,6 +142,7 @@
         </div>
       </section>
 
+      
       <section id="tab-report" class="tab-panel" style="display:none;">
         <div class="card">
           <div class="row" style="justify-content:space-between;">
@@ -151,6 +162,7 @@
         </div>
       </section>
 
+      
       <section id="tab-expenses" class="tab-panel" style="display:none;">
         <div class="card">
           <h2>Daftar Pengeluaran</h2>
@@ -171,21 +183,61 @@
           </table>
         </div>
       </section>
+
+      
+      <section id="tab-loyalty" class="tab-panel" style="display:none;">
+        <div class="card">
+          <h2>Daftar Pelanggan Loyalty Card</h2>
+          <p class="muted">Aturan aktif: <strong>Tanpa minimal transaksi</strong> • Target <strong>10 stempel</strong> = <strong>Gratis 1 Menu (bebas memilih)</strong>.</p>
+          <div class="row">
+            <input id="custName" placeholder="Nama pelanggan" />
+            <input id="custPhone" placeholder="No. WA (cth: 0812... atau 62812...)" />
+            <label class="muted" style="display:flex; align-items:center; gap:5px;">
+              <input id="custConsent" type="checkbox" checked style="min-width:auto; flex:0;" /> Izin WA
+            </label>
+            <button id="custAddBtn" class="primary">Daftar Pelanggan</button>
+          </div>
+          <div id="custMsg" class="muted"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h3 style="margin:0;">Pencarian & Progres Stempel</h3>
+            <input id="custSearch" placeholder="Cari nama atau nomor WA..." style="max-width:300px;" />
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Pelanggan</th>
+                <th>No. WA</th>
+                <th>Stempel</th>
+                <th>Transaksi</th>
+                <th>Status Hadiah</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="loyaltyBody"></tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </div>
 
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
     import {
-      collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment
+      collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const $ = (id) => document.getElementById(id);
+    const TARGET_STAMPS = 10;
+
     let cashierPin = "1234";
     let menuItems = [];
     let orders = [];
     let expenses = [];
     let attendance = [];
+    let customers = [];
     let posCart = [];
 
     const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -204,6 +256,28 @@
       if (!ts) return "-";
       const d = ts.toDate ? ts.toDate() : new Date(ts);
       return d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
+    }
+
+    function normalizeWaPhone(raw) {
+      let digits = String(raw || "").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+      if (!digits.startsWith("62") && digits.length >= 8) digits = "62" + digits;
+      return digits;
+    }
+
+    function buildWaStampUrl(customer) {
+      const phone = normalizeWaPhone(customer.phoneIntl);
+      const stamps = Number(customer.stamps || 0);
+      const target = Number(customer.targetStamps || TARGET_STAMPS);
+      const statusLine = stamps >= target
+        ? "Selamat! Reward Anda sudah TERSEDIA: Gratis 1 Menu (bebas memilih)."
+        : `Kurang ${Math.max(0, target - stamps)} stempel lagi menuju Gratis 1 Menu (bebas memilih).`;
+      const text =
+`Halo ${customer.name}! ☕
+Terima kasih sudah mampir ke Titik Kumpul Coffee.
+Progres Loyalty Card Anda: ${stamps}/${target} stempel.
+${statusLine}`;
+      return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : "";
     }
 
     async function loadPin() {
@@ -230,8 +304,63 @@
         document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
         $("tab-" + btn.dataset.tab).style.display = "block";
         if (btn.dataset.tab === "report") renderReport();
+        if (btn.dataset.tab === "loyalty") renderLoyalty();
       });
     });
+
+    async function awardLoyaltyStamp(orderId, customerId, actor = "kasir") {
+      if (!customerId || !orderId) return;
+      const orderRef = doc(db, "orders", orderId);
+      const custRef = doc(db, "customers", customerId);
+
+      await runTransaction(db, async (tx) => {
+        const [oSnap, cSnap] = await Promise.all([tx.get(orderRef), tx.get(custRef)]);
+        if (!oSnap.exists() || !cSnap.exists()) return;
+        const oData = oSnap.data();
+        if (oData.status !== "paid" || oData.loyaltyStamped === true) return;
+
+        const cData = cSnap.data();
+        const target = Number(cData.targetStamps || TARGET_STAMPS);
+        const nextStamps = Number(cData.stamps || 0) + 1;
+
+        tx.update(orderRef, { loyaltyStamped: true, customerId });
+        tx.update(custRef, {
+          stamps: nextStamps,
+          totalOrders: Number(cData.totalOrders || 0) + 1,
+          rewardAvailable: nextStamps >= target,
+          lastStampAt: serverTimestamp()
+        });
+
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId, type: "earn", delta: 1,
+          note: "Stempel otomatis (tanpa minimal transaksi)", actor, createdAt: serverTimestamp()
+        });
+      });
+    }
+
+    async function redeemReward(customerId, chosenMenuName, actor = "kasir") {
+      const custRef = doc(db, "customers", customerId);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(custRef);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const target = Number(d.targetStamps || TARGET_STAMPS);
+        const current = Number(d.stamps || 0);
+        if (current < target) throw new Error("Stempel belum mencapai 10.");
+        const nextStamps = current - target;
+        tx.update(custRef, {
+          stamps: nextStamps,
+          rewardAvailable: nextStamps >= target,
+          lastRedeemedAt: serverTimestamp()
+        });
+        const logRef = doc(collection(db, "loyaltyLogs"));
+        tx.set(logRef, {
+          customerId, orderId: null, type: "redeem", delta: -target,
+          note: `Tukar reward: Gratis ${chosenMenuName || "1 menu bebas memilih"}`, actor, createdAt: serverTimestamp()
+        });
+      });
+    }
 
     function renderPosCart() {
       const box = $("posCart");
@@ -283,9 +412,14 @@
       if (!posCart.length) { $("posMsg").textContent = "Keranjang masih kosong."; return; }
       const total = posCart.reduce((s, x) => s + Number(x.price || 0) * Number(x.qty || 1), 0);
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
+      const customerId = $("posLoyaltySelect").value || null;
+      const selectedCust = customers.find((c) => c.id === customerId);
+
       const payload = {
         table: $("posTable").value.trim() || "Takeaway",
-        customerName: $("posCustomer").value.trim() || "-",
+        customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
+        customerId,
+        loyaltyStamped: false,
         note: $("posNote").value.trim(),
         items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
         total, hppTotal, status,
@@ -294,10 +428,14 @@
         createdAt: serverTimestamp(),
         settledAt: status === "paid" ? serverTimestamp() : null
       };
-      await addDoc(collection(db, "orders"), payload);
-      if (status === "paid") await deductRecipeStock(posCart);
+      const ref = await addDoc(collection(db, "orders"), payload);
+      if (status === "paid") {
+        await deductRecipeStock(posCart);
+        if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
+      }
       posCart = [];
       $("posTable").value = $("posCustomer").value = $("posNote").value = "";
+      $("posLoyaltySelect").value = "";
       renderPosCart();
       $("posMsg").textContent = status === "paid" ? "Pesanan lunas tersimpan." : "Piutang tercatat.";
     }
@@ -337,6 +475,7 @@
         const ord = orders.find((x) => x.id === id);
         await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
         if (deduct && ord) await deductRecipeStock(ord.items);
+        if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
       };
       document.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.pay, true)));
       document.querySelectorAll("[data-settle]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.settle, false)));
@@ -393,6 +532,77 @@ Pengeluaran: ${fmtRp(exp)}
 Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
     }
 
+    function renderLoyaltySelect() {
+      const sel = $("posLoyaltySelect");
+      const current = sel.value;
+      sel.innerHTML = '<option value="">-- Tanpa Loyalty Card --</option>' +
+        customers.map((c) => `<option value="${c.id}">${c.name} (${c.phoneIntl || "-"}) • ${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS}</option>`).join("");
+      sel.value = current;
+    }
+
+    function renderLoyalty() {
+      const q = ($("custSearch").value || "").trim().toLowerCase();
+      const filtered = customers.filter((c) =>
+        String(c.name || "").toLowerCase().includes(q) || String(c.phoneIntl || "").toLowerCase().includes(q)
+      );
+      const body = $("loyaltyBody");
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pelanggan cocok.</td></tr>';
+        return;
+      }
+      body.innerHTML = filtered.map((c) => {
+        const stamps = Number(c.stamps || 0);
+        const target = Number(c.targetStamps || TARGET_STAMPS);
+        const ready = stamps >= target;
+        const waUrl = buildWaStampUrl(c);
+        return `
+          <tr>
+            <td><strong>${c.name}</strong></td>
+            <td>${c.phoneIntl || "-"}</td>
+            <td>${stamps}/${target}</td>
+            <td>${c.totalOrders || 0}</td>
+            <td><span class="badge ${ready ? "ready" : ""}">${ready ? "Reward Tersedia" : "Belum"}</span></td>
+            <td>
+              <div class="row" style="margin:0;">
+                ${ready ? `<button class="primary" data-redeem="${c.id}">Tukar Hadiah</button>` : ""}
+                ${waUrl ? `<a class="wa-btn" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>` : '<span class="muted">No. WA invalid</span>'}
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+
+      body.querySelectorAll("[data-redeem]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const chosen = prompt("Menu pilihan gratis (bebas memilih):");
+          if (chosen === null) return;
+          try {
+            await redeemReward(btn.dataset.redeem, chosen.trim() || "Menu pilihan pelanggan", "kasir");
+            alert("Hadiah berhasil ditukar & stempel dikurangi 10.");
+          } catch (err) {
+            alert(err.message || "Gagal menukar hadiah.");
+          }
+        });
+      });
+    }
+
+    $("custAddBtn").addEventListener("click", async () => {
+      const name = $("custName").value.trim();
+      const phoneIntl = normalizeWaPhone($("custPhone").value);
+      if (!name || phoneIntl.length < 9) {
+        $("custMsg").textContent = "Isi nama dan nomor WA yang valid.";
+        return;
+      }
+      await addDoc(collection(db, "customers"), {
+        name, phoneIntl,
+        stamps: 0, targetStamps: TARGET_STAMPS, totalOrders: 0,
+        rewardAvailable: false, waConsent: $("custConsent").checked,
+        createdAt: serverTimestamp()
+      });
+      $("custName").value = $("custPhone").value = "";
+      $("custMsg").textContent = "Pelanggan terdaftar.";
+    });
+
+    $("custSearch").addEventListener("input", renderLoyalty);
     $("reportDate").addEventListener("change", renderReport);
     $("copyReportBtn").addEventListener("click", async () => {
       await navigator.clipboard.writeText($("reportText").textContent);
@@ -425,6 +635,11 @@ Kas Bersih (Omset - Pengeluaran): ${fmtRp(net)}`;
       onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderReport(); });
       onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReport(); });
       onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
+      onSnapshot(collection(db, "customers"), (snap) => {
+        customers = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+        renderLoyaltySelect();
+        renderLoyalty();
+      });
     }
   </script>
 </body>
