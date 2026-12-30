@@ -97,12 +97,12 @@
       <div class="brand">Titik Kumpul — Kasir Operasional</div>
       <div class="nav">
         <button id="openOrderModalBtn" type="button" class="primary" style="padding:7px 12px; font-size:13px;">Pesan</button>
-        <button data-tab="pos" class="active">Pesanan &amp; Manual</button>
+        
         <button data-tab="attendance">Absen</button>
         <button data-tab="report">Laporan</button>
         <button data-tab="expenses">Daftar Pengeluaran</button>
         <button data-tab="loyalty">Loyalty</button>
-        <button data-tab="orders">Daftar Pesanan</button>
+        <button data-tab="orders" class="active">Daftar Pesanan</button>
         <button data-tab="history">Riwayat Penjualan</button>
         <a class="link-btn" href="order.html?meja=01" target="_blank">Order QR</a>
         <a class="link-btn" href="owner.html">Owner</a>
@@ -111,7 +111,7 @@
 
     <main>
       
-      <section id="tab-pos" class="tab-panel">
+      <section id="tab-pos" class="tab-panel" style="display:none;">
         <div class="grid-2">
           <div>
             <div class="card">
@@ -169,7 +169,8 @@
               <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
             </div>
             <div class="row">
-              <select id="posLoyaltySelect">
+              <input id="posLoyaltyInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" />
+              <select id="posLoyaltySelect" style="display:none;">
                 <option value="">-- Tanpa Loyalty Card --</option>
               </select>
               <select id="posMethod" style="max-width:150px;">
@@ -344,7 +345,7 @@
       </section>
 
       
-      <section id="tab-orders" class="tab-panel" style="display:none;">
+      <section id="tab-orders" class="tab-panel">
         <div class="card">
           <div class="row" style="justify-content:space-between;">
             <h2 style="margin:0;">Daftar Pesanan</h2>
@@ -447,9 +448,8 @@
         <div class="row" style="margin-bottom:8px;">
           <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
           <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
-          <select id="modalMemberSelect" style="max-width:240px;">
-            <option value="">-- ID Member Loyalty (opsional) --</option>
-          </select>
+          <input id="modalMemberInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" style="max-width:240px;" />
+            <datalist id="loyaltyMemberList"></datalist>
         </div>
         <div class="method-grid">
           <button type="button" class="method-btn" data-modal-method="direct_pay">Bayar Langsung</button>
@@ -842,7 +842,9 @@ ${statusLine}`;
       if (!posCart.length) return;
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
-      const customerId = ($("modalMemberSelect")?.value || $("posLoyaltySelect")?.value || "").trim() || null;
+      const rawMember = ($("modalMemberInput")?.value || "").trim();
+      const matchedCust = resolveCustomerByWaOrId(rawMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const customerId = matchedCust ? matchedCust.id : null;
       const selectedCust = customers.find((c) => c.id === customerId);
       const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
 
@@ -909,7 +911,6 @@ ${statusLine}`;
     $("openOrderModalBtn")?.addEventListener("click", () => {
       modalFlowMethod = "";
       document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
-      if ($("modalMethodPanel")) 
       if ($("modalMergePicker")) $("modalMergePicker").style.display = "none";
       if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
       if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
@@ -937,7 +938,7 @@ ${statusLine}`;
           <span class="muted">Struk Pemesanan</span>
         </div>
         <div class="receipt-row"><span>Meja/Sumber</span><span>${data.table || "Takeaway"}</span></div>
-        <div class="receipt-row"><span>Pelanggan</span><span>${data.customerName || "-"}${data.memberId ? ` (ID: ${data.memberId.slice(0,6)})` : ""}</span></div>
+        <div class="receipt-row"><span>Pelanggan</span><span>${data.customerName || "-"}${data.memberId ? ` (WA: ${data.memberId})` : ""}</span></div>
         <div class="receipt-row"><span>Metode</span><span>${data.methodLabel || "-"}</span></div>
         <div class="receipt-row"><span>Status</span><span>${data.statusLabel || "-"}</span></div>
         <div style="border-top:1px dashed var(--line); margin:8px 0; padding-top:6px;">${itemsHtml}</div>
@@ -981,7 +982,9 @@ ${statusLine}`;
 
       await executeFlowMethod(modalFlowMethod, tableVal, $("modalMergeTarget")?.value);
 
-      const memberIdVal = ($("modalMemberSelect")?.value || $("posLoyaltySelect")?.value || "").trim();
+      const rawM = ($("modalMemberInput")?.value || "").trim();
+      const matchedM = resolveCustomerByWaOrId(rawM) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const memberIdVal = matchedM ? (normalizeWaPhone(matchedM.phoneIntl) || matchedM.phoneIntl) : rawM;
       renderReceipt({
         table: tableVal,
         customerName: custVal,
@@ -1001,6 +1004,7 @@ ${statusLine}`;
       modalFlowMethod = "";
       if ($("modalBuyFromInput")) $("modalBuyFromInput").value = "";
       if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
+      if ($("modalMemberInput")) $("modalMemberInput").value = "";
       document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
       $("orderModal").classList.remove("open");
       const ordersTabBtn = document.querySelector('.nav button[data-tab="orders"]');
@@ -1081,8 +1085,10 @@ ${statusLine}`;
       if (!posCart.length) { $("posMsg").textContent = "Keranjang masih kosong."; return; }
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
-      const customerId = $("posLoyaltySelect").value || null;
-      const selectedCust = customers.find((c) => c.id === customerId);
+      const rawPosMember = ($("posLoyaltyInput")?.value || "").trim();
+      const matchedPosCust = resolveCustomerByWaOrId(rawPosMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const customerId = matchedPosCust ? matchedPosCust.id : null;
+      const selectedCust = matchedPosCust;
 
       const payload = {
         table: $("posTable").value.trim() || "Takeaway",
@@ -1246,21 +1252,32 @@ Pengeluaran: ${fmtRp(exp)}`;
       alert("Rekap laporan disalin.");
     });
 
+    function resolveCustomerByWaOrId(raw) {
+      const clean = String(raw || "").trim();
+      if (!clean) return null;
+      const norm = normalizeWaPhone(clean);
+      const byPhone = customers.find((c) => normalizeWaPhone(c.phoneIntl) === norm || String(c.phoneIntl || "").trim() === clean);
+      if (byPhone) return byPhone;
+      return customers.find((c) => c.id === clean) || null;
+    }
+
     function renderLoyaltySelect() {
-      const optionsHtml = '<option value="">-- ID Member Loyalty (opsional) --</option>' +
-        customers.map((c) => `<option value="${c.id}">${c.name} • ID: ${c.id.slice(0, 6)} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`).join("");
+      const dl = $("loyaltyMemberList");
+      if (dl) {
+        dl.innerHTML = customers.map((c) => {
+          const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "";
+          return `<option value="${wa}">${c.name} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
+        }).join("");
+      }
       const sel = $("posLoyaltySelect");
       if (sel) {
         const current = sel.value;
         sel.innerHTML = '<option value="">-- Tanpa Loyalty Card --</option>' +
-          customers.map((c) => `<option value="${c.id}">${c.name} (${c.phoneIntl || "-"}) • ${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS}</option>`).join("");
+          customers.map((c) => {
+            const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "-";
+            return `<option value="${c.id}">${wa} • ${c.name} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
+          }).join("");
         sel.value = current;
-      }
-      const mSel = $("modalMemberSelect");
-      if (mSel) {
-        const mCur = mSel.value;
-        mSel.innerHTML = optionsHtml;
-        mSel.value = mCur;
       }
     }
 
@@ -1390,7 +1407,12 @@ Pengeluaran: ${fmtRp(exp)}`;
             <td><strong>${fmtRp(o.total || 0)}</strong></td>
             <td><span class="${badgeClass}">${label}</span></td>
             <td>
-              ${o.status !== "paid" ? `<button class="primary" data-all-pay="${o.id}">Lunasi</button>` : '<span class="muted">-</span>'}
+              ${o.status !== "paid"
+                ? `<div class="row" style="margin:0; gap:6px;">
+                    <button class="primary" data-all-pay="${o.id}">Lunasi</button>
+                    ${o.status !== "debt" ? `<button class="warn" data-all-debt="${o.id}">Piutang</button>` : ""}
+                  </div>`
+                : '<span class="muted">-</span>'}
             </td>
           </tr>`;
       }).join("") || '<tr><td colspan="7" class="muted">Belum ada pesanan.</td></tr>';
@@ -1400,7 +1422,15 @@ Pengeluaran: ${fmtRp(exp)}`;
           const id = b.dataset.allPay;
           const ord = orders.find((x) => x.id === id);
           await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
+          if (ord && ord.status === "pending") await deductRecipeStock(ord.items);
           if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
+      });
+
+      body.querySelectorAll("[data-all-debt]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const id = b.dataset.allDebt;
+          await updateDoc(doc(db, "orders", id), { status: "debt" });
         });
       });
     }
