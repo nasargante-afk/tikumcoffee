@@ -71,6 +71,13 @@
         <button class="btn-primary" id="btn-open-register" type="button">Daftar Member</button>
         <button class="btn-secondary" id="btn-continue-guest" type="button">Buat Pesanan</button>
       </div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0 12px;" />
+      <label for="gate-check-phone">Cek Progres Stempel Member</label>
+      <div style="display:flex;gap:8px;align-items:stretch;">
+        <input id="gate-check-phone" type="tel" placeholder="0812... atau 62812..." style="margin-bottom:0;flex:1;" />
+        <button class="btn-secondary" id="btn-gate-check-stamp" type="button" style="width:auto;padding:0 16px;">Cek</button>
+      </div>
+      <div id="gate-stamp-result" class="muted" style="margin-top:8px;"></div>
     </section>
 
     <section class="card hidden" id="gate-register">
@@ -113,6 +120,18 @@
         <div class="stamp-grid" id="member-stamp-grid"></div>
         <div class="loyalty-msg" id="member-loyalty-msg"></div>
       </div>
+
+      <details id="stamp-checker-box" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#faf9f5;">
+        <summary style="cursor:pointer;font-weight:700;font-size:13px;">Cek Progres Stempel</summary>
+        <div style="margin-top:10px;">
+          <label for="check-stamp-phone">Nomor WhatsApp</label>
+          <div style="display:flex;gap:8px;align-items:stretch;">
+            <input id="check-stamp-phone" type="tel" placeholder="0812... atau 62812..." style="margin-bottom:0;flex:1;" />
+            <button class="btn-secondary" id="btn-check-stamp" type="button" style="width:auto;padding:0 14px;">Cek</button>
+          </div>
+          <div id="stamp-check-result" class="muted" style="margin-top:8px;">Masukkan nomor WA untuk melihat progres stempel.</div>
+        </div>
+      </details>
 
       <h3 style="margin:0 0 10px;">Keranjang Anda</h3>
       <label for="order-type">Tipe Pesanan</label>
@@ -596,6 +615,93 @@
         sendBtn.disabled = false;
       }
     };
+
+    function renderStampCheckCard(container, member, phone) {
+      if (!container) return;
+      if (!member) {
+        container.innerHTML = `Data member dengan WA <strong>${escHtml(phone)}</strong> belum ditemukan.`;
+        return;
+      }
+      const target = Math.max(1, Number(member.targetStamps ?? 10));
+      const stamps = Math.max(0, Number(member.stamps ?? member.points ?? 0));
+      const remaining = Math.max(0, target - stamps);
+      const isReady = stamps >= target || Boolean(member.rewardAvailable);
+      const slots = [];
+      for (let i = 1; i <= target; i++) {
+        const filled = i <= stamps;
+        slots.push(`<div class="stamp-slot ${filled ? "filled" : ""}" title="Stempel ${i}">${filled ? "☕" : i}</div>`);
+      }
+      container.innerHTML = `
+        <div class="loyalty-card ${isReady ? "reward-ready" : ""}" style="margin:8px 0 0;">
+          <div class="loyalty-top">
+            <div>
+              <div class="loyalty-title">Kartu Loyalty • Titik Kumpul Coffee</div>
+              <div class="loyalty-name">${escHtml(member.name || "Pelanggan")}</div>
+              <div class="muted" style="color:rgba(255,255,255,.82);">WA: ${escHtml(phone)}</div>
+            </div>
+            <div class="loyalty-count">${stamps}/${target} Stempel</div>
+          </div>
+          <div class="stamp-grid">${slots.join("")}</div>
+          <div class="loyalty-msg">${
+            isReady
+              ? "Stempel Anda sudah penuh! Waktunya klaim minuman gratis Anda di kasir."
+              : `Stempel Anda kurang ${remaining} lagi untuk klaim minuman gratis.`
+          }</div>
+        </div>
+      `;
+    }
+
+    async function handleStampCheck(inputId, resultId) {
+      const inputEl = document.getElementById(inputId);
+      const resultEl = document.getElementById(resultId);
+      if (!inputEl || !resultEl) return;
+      const phone = normalizePhone(inputEl.value);
+      if (phone.length < 8) {
+        resultEl.textContent = "Masukkan nomor WA yang valid.";
+        return;
+      }
+      resultEl.textContent = "Memeriksa progres stempel...";
+      try {
+        const snap = await getDoc(doc(db, "customers", phone));
+        if (snap.exists()) {
+          const raw = snap.data() || {};
+          const member = {
+            id: snap.id,
+            phone: normalizePhone(raw.phoneIntl || raw.phone || phone),
+            name: raw.name || "Pelanggan",
+            stamps: Number(raw.stamps ?? 0),
+            points: Number(raw.points ?? raw.stamps ?? 0),
+            targetStamps: Number(raw.targetStamps ?? 10),
+            rewardAvailable: Boolean(raw.rewardAvailable),
+            ...raw
+          };
+          saveMemberCache(phone, member);
+          renderStampCheckCard(resultEl, member, phone);
+          return;
+        }
+      } catch (_) {}
+      const cached = await lookupMemberByPhone(phone);
+      renderStampCheckCard(resultEl, cached, phone);
+    }
+
+    document.getElementById("btn-check-stamp")?.addEventListener("click", () => {
+      handleStampCheck("check-stamp-phone", "stamp-check-result");
+    });
+    document.getElementById("check-stamp-phone")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleStampCheck("check-stamp-phone", "stamp-check-result");
+      }
+    });
+    document.getElementById("btn-gate-check-stamp")?.addEventListener("click", () => {
+      handleStampCheck("gate-check-phone", "gate-stamp-result");
+    });
+    document.getElementById("gate-check-phone")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleStampCheck("gate-check-phone", "gate-stamp-result");
+      }
+    });
 
     document.getElementById("menu-search")?.addEventListener("input", renderMenu);
     initPortal();
