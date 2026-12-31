@@ -1802,6 +1802,90 @@ Pengeluaran: ${fmtRp(exp)}`;
       }
     }
 
+    let editingCustomerId = null;
+    function closeEditCustomerModal() {
+      editingCustomerId = null;
+      if ($("editCustMsg")) $("editCustMsg").textContent = "";
+      $("editCustomerModal")?.classList.remove("open");
+    }
+    function openEditCustomerModal(custId) {
+      const cust = customers.find((x) => x.id === custId);
+      if (!cust) return;
+      editingCustomerId = cust.id;
+      if ($("editCustName")) $("editCustName").value = cust.name || "";
+      if ($("editCustPhone")) $("editCustPhone").value = normalizeWaPhone(cust.phoneIntl) || cust.phoneIntl || "";
+      if ($("editCustStamps")) $("editCustStamps").value = String(Number(cust.stamps || 0));
+      if ($("editCustConsent")) $("editCustConsent").checked = cust.waConsent !== false;
+      if ($("editCustMsg")) $("editCustMsg").textContent = "";
+      $("editCustomerModal")?.classList.add("open");
+    }
+    $("closeEditCustBtn")?.addEventListener("click", closeEditCustomerModal);
+    $("cancelEditCustBtn")?.addEventListener("click", closeEditCustomerModal);
+    $("editCustomerModal")?.addEventListener("click", (e) => {
+      if (e.target === $("editCustomerModal")) closeEditCustomerModal();
+    });
+    $("editCustPhone")?.addEventListener("input", () => {
+      const el = $("editCustPhone");
+      if (!el) return;
+      const raw = String(el.value || "");
+      if (raw === "0") el.value = "62";
+      else if (/^0\d/.test(raw)) el.value = "62" + raw.replace(/\D/g, "").replace(/^0+/, "");
+    });
+    $("saveEditCustBtn")?.addEventListener("click", async () => {
+      if (!editingCustomerId) return;
+      const oldCust = customers.find((x) => x.id === editingCustomerId);
+      if (!oldCust) {
+        if ($("editCustMsg")) $("editCustMsg").textContent = "Data pelanggan tidak ditemukan.";
+        return;
+      }
+      const newName = ($("editCustName")?.value || "").trim();
+      const newPhone = normalizeWaPhone($("editCustPhone")?.value || "");
+      const newStamps = Math.max(0, Number($("editCustStamps")?.value || 0));
+      const target = Number(oldCust.targetStamps || TARGET_STAMPS);
+      const newConsent = Boolean($("editCustConsent")?.checked);
+
+      if (!newName || newPhone.length < 9) {
+        if ($("editCustMsg")) $("editCustMsg").textContent = "Nama dan nomor WA valid wajib diisi.";
+        return;
+      }
+
+      const saveBtn = $("saveEditCustBtn");
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const payload = {
+          memberId: newPhone,
+          name: newName,
+          phoneIntl: newPhone,
+          stamps: newStamps,
+          targetStamps: target,
+          rewardAvailable: newStamps >= target,
+          waConsent: newConsent,
+          updatedAt: serverTimestamp()
+        };
+        if (newPhone === oldCust.id) {
+          await setDoc(doc(db, "customers", oldCust.id), payload, { merge: true });
+        } else {
+          await setDoc(doc(db, "customers", newPhone), {
+            totalOrders: Number(oldCust.totalOrders || 0),
+            createdAt: oldCust.createdAt || serverTimestamp(),
+            ...payload
+          }, { merge: true });
+          try {
+            await deleteDoc(doc(db, "customers", oldCust.id));
+          } catch (delErr) {
+            console.warn("Old customer doc not deleted:", delErr);
+          }
+        }
+        if ($("custMsg")) $("custMsg").textContent = `Data pelanggan "${newName}" diperbarui.`;
+        closeEditCustomerModal();
+      } catch (err) {
+        console.error("Edit customer error:", err);
+        if ($("editCustMsg")) $("editCustMsg").textContent = `Gagal menyimpan: ${err?.message || "cek izin Firestore"}`;
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
     function renderLoyalty() {
       const q = ($("custSearch").value || "").trim().toLowerCase();
       const filtered = customers.filter((c) =>
@@ -1891,90 +1975,9 @@ Pengeluaran: ${fmtRp(exp)}`;
           }
         });
       });
-      let editingCustomerId = null;
-      function closeEditCustomerModal() {
-        editingCustomerId = null;
-        if ($("editCustMsg")) $("editCustMsg").textContent = "";
-        $("editCustomerModal")?.classList.remove("open");
-      }
-      $("closeEditCustBtn")?.addEventListener("click", closeEditCustomerModal);
-      $("cancelEditCustBtn")?.addEventListener("click", closeEditCustomerModal);
-      $("editCustomerModal")?.addEventListener("click", (e) => {
-        if (e.target === $("editCustomerModal")) closeEditCustomerModal();
-      });
-
-      $("editCustPhone")?.addEventListener("input", () => {
-        const el = $("editCustPhone");
-        if (!el) return;
-        const raw = String(el.value || "");
-        if (raw === "0") el.value = "62";
-        else if (/^0\d/.test(raw)) el.value = "62" + raw.replace(/\D/g, "").replace(/^0+/, "");
-      });
-
       body.querySelectorAll("[data-edit-cust]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const cust = customers.find((x) => x.id === btn.dataset.editCust);
-          if (!cust) return;
-          editingCustomerId = cust.id;
-          if ($("editCustName")) $("editCustName").value = cust.name || "";
-          if ($("editCustPhone")) $("editCustPhone").value = normalizeWaPhone(cust.phoneIntl) || cust.phoneIntl || "";
-          if ($("editCustStamps")) $("editCustStamps").value = String(Number(cust.stamps || 0));
-          if ($("editCustConsent")) $("editCustConsent").checked = cust.waConsent !== false;
-          if ($("editCustMsg")) $("editCustMsg").textContent = "";
-          $("editCustomerModal")?.classList.add("open");
-        });
+        btn.addEventListener("click", () => openEditCustomerModal(btn.dataset.editCust));
       });
-
-      if (!window.__editCustSaveBound) {
-        window.__editCustSaveBound = true;
-        $("saveEditCustBtn")?.addEventListener("click", async () => {
-          if (!editingCustomerId) return;
-          const oldCust = customers.find((x) => x.id === editingCustomerId);
-          if (!oldCust) return;
-          const newName = ($("editCustName")?.value || "").trim();
-          const newPhone = normalizeWaPhone($("editCustPhone")?.value || "");
-          const newStamps = Math.max(0, Number($("editCustStamps")?.value || 0));
-          const target = Number(oldCust.targetStamps || TARGET_STAMPS);
-          const newConsent = Boolean($("editCustConsent")?.checked);
-
-          if (!newName || newPhone.length < 9) {
-            if ($("editCustMsg")) $("editCustMsg").textContent = "Nama dan nomor WA valid wajib diisi.";
-            return;
-          }
-
-          const saveBtn = $("saveEditCustBtn");
-          if (saveBtn) saveBtn.disabled = true;
-          try {
-            const payload = {
-              memberId: newPhone,
-              name: newName,
-              phoneIntl: newPhone,
-              stamps: newStamps,
-              targetStamps: target,
-              rewardAvailable: newStamps >= target,
-              waConsent: newConsent,
-              updatedAt: serverTimestamp()
-            };
-            if (newPhone === oldCust.id) {
-              await updateDoc(doc(db, "customers", oldCust.id), payload);
-            } else {
-              await setDoc(doc(db, "customers", newPhone), {
-                totalOrders: Number(oldCust.totalOrders || 0),
-                createdAt: oldCust.createdAt || serverTimestamp(),
-                ...payload
-              }, { merge: true });
-              await deleteDoc(doc(db, "customers", oldCust.id));
-            }
-            if ($("custMsg")) $("custMsg").textContent = `Data pelanggan "${newName}" diperbarui.`;
-            closeEditCustomerModal();
-          } catch (err) {
-            console.error("Edit customer error:", err);
-            if ($("editCustMsg")) $("editCustMsg").textContent = "Gagal menyimpan perubahan pelanggan.";
-          } finally {
-            if (saveBtn) saveBtn.disabled = false;
-          }
-        });
-      }
 
     }
 
