@@ -201,6 +201,7 @@
               <input id="qrGeneralLabel" value="Umum / Medsos" placeholder="Label QR Umum" />
               <button id="genGeneralQrBtn" class="primary">Generate QR Umum</button>
               <button id="copyGeneralQrUrlBtn" type="button" class="ghost">Salin Link</button>
+              <button id="downloadGeneralQrBtn" type="button" class="ghost">Unduh QR Umum</button>
             </div>
           </div>
           <div id="qrGeneralBox" class="qr-banner"></div>
@@ -216,6 +217,7 @@
               <input id="qrPrefix" value="Meja " placeholder="Prefix label (cth: Meja )" />
               <button id="genQrBtn" class="primary">Generate QR</button>
               <button id="printQrBtn" class="ghost">Cetak Lembar QR</button>
+              <button id="downloadAllQrSheetBtn" type="button" class="ghost">Unduh Lembar QR (PNG)</button>
             </div>
             <div class="row">
               <input id="qrCustomList" placeholder="Kode kustom opsional (pisah koma, cth: 01, 02, Bar, Lesehan-1)" />
@@ -696,6 +698,16 @@
         urlEl.className = "qr-url";
         urlEl.textContent = targetUrl;
         card.appendChild(urlEl);
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "ghost no-print";
+        dlBtn.style.marginTop = "8px";
+        dlBtn.style.width = "100%";
+        dlBtn.textContent = "Unduh QR";
+        dlBtn.addEventListener("click", () => {
+          downloadQrFromContainer(box, `qr-${slugifyQrName(prefix + code)}`, `${prefix}${code}`);
+        });
+        card.appendChild(dlBtn);
         grid.appendChild(card);
 
         new QRCode(box, { text: targetUrl, width: 150, height: 150 });
@@ -724,6 +736,125 @@
       origRenderQrList();
     };
     $("genQrBtn").addEventListener("click", renderQrList);
+    function downloadQrFromContainer(container, filenameBase, titleText) {
+      if (!container) return;
+      const canvas = container.querySelector("canvas");
+      const img = container.querySelector("img");
+      const exportCanvas = document.createElement("canvas");
+      const pad = 24;
+      const headerH = titleText ? 36 : 0;
+      const qrSize = 320;
+      exportCanvas.width = qrSize + pad * 2;
+      exportCanvas.height = qrSize + pad * 2 + headerH;
+      const ctx = exportCanvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+      if (titleText) {
+        ctx.fillStyle = "#1d2420";
+        ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(titleText, exportCanvas.width / 2, pad + 20);
+      }
+
+      const finish = () => {
+        const a = document.createElement("a");
+        a.href = exportCanvas.toDataURL("image/png");
+        a.download = `${filenameBase}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+
+      if (canvas) {
+        ctx.drawImage(canvas, pad, pad + headerH, qrSize, qrSize);
+        finish();
+      } else if (img && img.src) {
+        const temp = new Image();
+        temp.crossOrigin = "anonymous";
+        temp.onload = () => {
+          ctx.drawImage(temp, pad, pad + headerH, qrSize, qrSize);
+          finish();
+        };
+        temp.onerror = () => {
+          const a = document.createElement("a");
+          a.href = img.src;
+          a.download = `${filenameBase}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+        temp.src = img.src;
+      } else {
+        alert("QR belum siap diunduh.");
+      }
+    }
+
+    function slugifyQrName(raw) {
+      return String(raw || "qr-tikum")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "qr-tikum";
+    }
+    $("downloadGeneralQrBtn")?.addEventListener("click", () => {
+      const box = $("qrGeneralCanvas");
+      const label = ($("qrGeneralLabel")?.value || "Umum / Medsos").trim() || "Umum / Medsos";
+      downloadQrFromContainer(box, `qr-${slugifyQrName(label)}`, label);
+    });
+
+    $("downloadAllQrSheetBtn")?.addEventListener("click", () => {
+      const cards = Array.from(document.querySelectorAll("#qrGrid .qr-card"));
+      if (!cards.length) {
+        alert("Belum ada QR meja untuk diunduh.");
+        return;
+      }
+      const cols = Math.min(3, cards.length);
+      const rows = Math.ceil(cards.length / cols);
+      const cellW = 260;
+      const cellH = 290;
+      const pad = 24;
+      const sheet = document.createElement("canvas");
+      sheet.width = cols * cellW + pad * 2;
+      sheet.height = rows * cellH + pad * 2;
+      const ctx = sheet.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, sheet.width, sheet.height);
+
+      cards.forEach((card, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const x = pad + col * cellW;
+        const y = pad + row * cellH;
+        const title = card.querySelector(".qr-title")?.textContent || `Meja ${idx + 1}`;
+        const canvas = card.querySelector(".qr-box canvas");
+        const img = card.querySelector(".qr-box img");
+
+        ctx.strokeStyle = "#e1ddd3";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 6, y + 6, cellW - 12, cellH - 12);
+
+        ctx.fillStyle = "#1d2420";
+        ctx.font = "700 18px system-ui, -apple-system, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(title, x + cellW / 2, y + 36);
+
+        const qrSize = 180;
+        const qrX = x + (cellW - qrSize) / 2;
+        const qrY = y + 54;
+        if (canvas) {
+          ctx.drawImage(canvas, qrX, qrY, qrSize, qrSize);
+        } else if (img && img.complete) {
+          ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
+        }
+      });
+
+      const a = document.createElement("a");
+      a.href = sheet.toDataURL("image/png");
+      a.download = "lembar-qr-meja-titik-kumpul.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
     $("printQrBtn").addEventListener("click", () => window.print());
   </script>
 </body>
