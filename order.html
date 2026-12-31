@@ -34,6 +34,17 @@
     .stack { display:grid; gap:10px; margin-top:12px; }
     .hidden { display:none !important; }
     .member-bar { background:var(--accent-soft); border:1px solid #c7e2d7; color:var(--ink); padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    .loyalty-card { background:linear-gradient(135deg,#184938 0%,#266d54 62%,#358769 100%); color:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 6px 18px rgba(24,73,56,.16); }
+    .loyalty-card.reward-ready { background:linear-gradient(135deg,#8c5808 0%,#c28214 60%,#df9e25 100%); }
+    .loyalty-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .loyalty-title { font-size:11px; letter-spacing:.08em; text-transform:uppercase; opacity:.85; font-weight:700; }
+    .loyalty-name { font-size:15px; font-weight:700; margin-top:2px; }
+    .loyalty-count { background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.28); padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+    .stamp-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:12px 0 10px; }
+    .stamp-slot { height:34px; border-radius:9px; border:1.5px dashed rgba(255,255,255,.45); background:rgba(255,255,255,.08); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+    .stamp-slot.filled { border-style:solid; border-color:#fff; background:#fff; color:#184938; }
+    .loyalty-card.reward-ready .stamp-slot.filled { color:#8c5808; }
+    .loyalty-msg { font-size:12.5px; line-height:1.45; background:rgba(0,0,0,.18); border-radius:9px; padding:8px 10px; font-weight:600; }
   </style>
 </head>
 <body>
@@ -90,8 +101,17 @@
     </section>
 
     <aside class="card">
-      <div class="member-bar hidden" id="member-banner">
-        <span id="member-banner-text"></span>
+      <div class="loyalty-card hidden" id="member-banner" aria-live="polite">
+        <div class="loyalty-top">
+          <div>
+            <div class="loyalty-title">Kartu Loyalty • Titik Kumpul Coffee</div>
+            <div class="loyalty-name" id="member-card-name">Pelanggan</div>
+            <div class="muted" id="member-card-phone" style="color:rgba(255,255,255,.82);"></div>
+          </div>
+          <div class="loyalty-count" id="member-banner-text">0/10 Stempel</div>
+        </div>
+        <div class="stamp-grid" id="member-stamp-grid"></div>
+        <div class="loyalty-msg" id="member-loyalty-msg"></div>
       </div>
 
       <h3 style="margin:0 0 10px;">Keranjang Anda</h3>
@@ -179,6 +199,68 @@
       });
     }
 
+    let memberUnsub = null;
+    function renderLoyaltyCard(member, phone) {
+      const target = Math.max(1, Number(member?.targetStamps ?? 10));
+      const stamps = Math.max(0, Number(member?.stamps ?? member?.points ?? 0));
+      const remaining = Math.max(0, target - stamps);
+      const isReady = stamps >= target || Boolean(member?.rewardAvailable);
+
+      const cardEl = document.getElementById("member-banner");
+      const nameEl = document.getElementById("member-card-name");
+      const phoneEl = document.getElementById("member-card-phone");
+      const badgeTextEl = document.getElementById("member-banner-text");
+      const gridEl = document.getElementById("member-stamp-grid");
+      const msgEl = document.getElementById("member-loyalty-msg");
+
+      if (!cardEl) return;
+      cardEl.classList.toggle("reward-ready", isReady);
+      if (nameEl) nameEl.textContent = member?.name || "Pelanggan";
+      if (phoneEl) phoneEl.textContent = phone ? `WA: ${phone}` : "";
+      if (badgeTextEl) badgeTextEl.textContent = `${stamps}/${target} Stempel`;
+
+      if (gridEl) {
+        const slots = [];
+        for (let i = 1; i <= target; i++) {
+          const filled = i <= stamps;
+          slots.push(`<div class="stamp-slot ${filled ? "filled" : ""}" title="Stempel ${i}">${filled ? "☕" : i}</div>`);
+        }
+        gridEl.innerHTML = slots.join("");
+      }
+
+      if (msgEl) {
+        if (isReady) {
+          msgEl.textContent = "Stempel Anda sudah penuh! Waktunya klaim minuman gratis Anda di kasir.";
+        } else {
+          msgEl.textContent = `Stempel Anda kurang ${remaining} lagi untuk klaim minuman gratis.`;
+        }
+      }
+    }
+
+    function subscribeMemberCard(phone) {
+      if (!phone) return;
+      if (memberUnsub) { try { memberUnsub(); } catch (_) {} memberUnsub = null; }
+      try {
+        memberUnsub = onSnapshot(doc(db, "customers", phone), (snap) => {
+          if (!snap.exists()) return;
+          const raw = snap.data() || {};
+          const updated = {
+            id: snap.id,
+            phone: normalizePhone(raw.phoneIntl || raw.phone || phone),
+            name: raw.name || activeMember?.name || "Pelanggan",
+            stamps: Number(raw.stamps ?? 0),
+            points: Number(raw.points ?? raw.stamps ?? 0),
+            targetStamps: Number(raw.targetStamps ?? 10),
+            rewardAvailable: Boolean(raw.rewardAvailable),
+            ...raw
+          };
+          activeMember = updated;
+          saveMemberCache(phone, updated);
+          renderLoyaltyCard(updated, phone);
+        });
+      } catch (_) {}
+    }
+
     function showOrderView(mode, member = null) {
       sessionMode = mode;
       activeMember = member;
@@ -196,7 +278,8 @@
         memberBadge.textContent = "Member";
         memberBadge.classList.remove("badge-guest");
         memberBanner.classList.remove("hidden");
-        memberBannerText.textContent = `Member: ${member.name || "Pelanggan"} (${phone}) • Stempel: ${member.stamps ?? member.points ?? 0}/${member.targetStamps ?? 10}`;
+        renderLoyaltyCard(member, phone);
+        subscribeMemberCard(phone);
         if (!custNameEl.value && member.name) custNameEl.value = member.name;
         if (phone) custPhoneEl.value = phone;
       } else {
