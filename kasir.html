@@ -191,6 +191,7 @@
             </div>
             <div class="row">
               <input id="posLoyaltyInput" autocomplete="off" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" />
+              <datalist id="loyaltyMemberList"></datalist>
               <select id="posLoyaltySelect" style="display:none;">
                 <option value="">-- Tanpa Loyalty Card --</option>
               </select>
@@ -375,7 +376,7 @@
           </div>
           <div class="row" style="justify-content:space-between;">
             <h3 style="margin:0;">Pencarian &amp; Progres Stempel</h3>
-            <input id="custSearch" placeholder="Cari nama atau nomor WA..." style="max-width:300px;" />
+            <input id="custSearch" placeholder="Cari nama atau WA (cth: 62812...)" style="max-width:300px;" />
           </div>
           <table>
             <thead>
@@ -640,6 +641,46 @@
       return d.toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" });
     }
 
+    function applyDefault62ToInput(el) {
+      if (!el) return;
+      let v = String(el.value || "");
+      // Jika mulai dengan 0 (bukan 08x yang masih diketik atau langsung jadi 62)
+      if (v === "0") {
+        el.value = "62";
+        return;
+      }
+      if (/^0\d+/.test(v)) {
+        el.value = "62" + v.replace(/^0+/, "");
+      }
+    }
+
+    function bindDefault62PhoneInputs() {
+      const ids = ["custPhone", "posLoyaltyInput", "modalMemberInput"];
+      ids.forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          const raw = String(el.value || "");
+          if (/^[0-9+\s-]+$/.test(raw) || raw === "0") {
+            if (raw === "0") {
+              el.value = "62";
+            } else if (/^0\d/.test(raw)) {
+              const digits = raw.replace(/\D/g, "");
+              el.value = "62" + digits.replace(/^0+/, "");
+            }
+          }
+        });
+        el.addEventListener("focus", () => {
+          if (!String(el.value || "").trim()) el.value = "62";
+        });
+        el.addEventListener("blur", () => {
+          if (String(el.value || "").trim() === "62") el.value = "";
+        });
+      });
+      renderMemberSuggestions("pos");
+      renderMemberSuggestions("modal");
+    }
+
     function normalizeWaPhone(raw) {
       let digits = String(raw || "").replace(/\D/g, "");
       if (digits.startsWith("0")) digits = "62" + digits.slice(1);
@@ -710,6 +751,7 @@ ${statusLine}`;
       a.remove();
     });
     $("printMemberQrBtn")?.addEventListener("click", () => window.print());
+    bindDefault62PhoneInputs();
     startListeners();
       } else {
         $("pinMsg").textContent = "PIN Kasir salah.";
@@ -1681,14 +1723,73 @@ Pengeluaran: ${fmtRp(exp)}`;
       return { id: norm, ...newMember };
     }
 
-    function renderLoyaltySelect() {
-      const dl = $("loyaltyMemberList");
-      if (dl) {
-        dl.innerHTML = customers.map((c) => {
-          const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "";
-          return `<option value="${wa}">${c.name} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
-        }).join("");
+    function renderMemberSuggestions(prefix) {
+      const inputId = prefix === "modal" ? "modalMemberInput" : "posLoyaltyInput";
+      const nameId = prefix === "modal" ? "modalCustomerInput" : "posCustomer";
+      const boxId = prefix === "modal" ? "modalMemberSuggest" : "posMemberSuggest";
+      const inp = $(inputId);
+      if (!inp) return;
+      let box = $(boxId);
+      if (!box) {
+        box = document.createElement("div");
+        box.id = boxId;
+        box.style.cssText = "position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:190px;overflow:auto;z-index:80;display:none;";
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "position:relative;flex:1;min-width:190px;";
+        inp.parentNode.insertBefore(wrap, inp);
+        wrap.appendChild(inp);
+        wrap.appendChild(box);
+        inp.style.width = "100%";
+
+        const updateBox = () => {
+          const raw = String(inp.value || "").trim().toLowerCase();
+          const digits = raw.replace(/\D/g, "");
+          const matches = customers.filter((c) => {
+            const name = String(c.name || "").toLowerCase();
+            const wa = normalizeWaPhone(c.phoneIntl) || "";
+            if (!raw || raw === "62") return true;
+            return name.includes(raw) || wa.includes(digits || raw);
+          }).slice(0, 8);
+          if (!matches.length) {
+            box.style.display = "none";
+            return;
+          }
+          box.innerHTML = matches.map((c) => {
+            const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "-";
+            const st = Number(c.stamps || 0);
+            const tg = Number(c.targetStamps || TARGET_STAMPS);
+            return `<button type="button" data-pick-wa="${wa}" data-pick-name="${String(c.name || "").replace(/"/g, "&quot;")}" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;cursor:pointer;font-size:13px;">
+              <span><strong>${c.name || "-"}</strong> <span class="muted">${wa}</span></span>
+              <span class="badge">${st}/${tg}</span>
+            </button>`;
+          }).join("");
+          box.querySelectorAll("[data-pick-wa]").forEach((btn) => {
+            btn.addEventListener("mousedown", (e) => {
+              e.preventDefault();
+              inp.value = btn.dataset.pickWa || "";
+              const nameEl = $(nameId);
+              if (nameEl && btn.dataset.pickName) nameEl.value = btn.dataset.pickName;
+              box.style.display = "none";
+            });
+          });
+          box.style.display = "block";
+        };
+
+        inp.addEventListener("focus", updateBox);
+        inp.addEventListener("input", updateBox);
+        inp.addEventListener("blur", () => setTimeout(() => { box.style.display = "none"; }, 140));
       }
+    }
+
+    function renderLoyaltySelect() {
+      const dls = document.querySelectorAll("#loyaltyMemberList");
+      const optionsHtml = customers.map((c) => {
+        const wa = normalizeWaPhone(c.phoneIntl) || c.phoneIntl || "";
+        return `<option value="${wa}">${c.name} — ${wa} (${c.stamps || 0}/${c.targetStamps || TARGET_STAMPS})</option>`;
+      }).join("");
+      dls.forEach((dl) => { dl.innerHTML = optionsHtml; });
+      renderMemberSuggestions("pos");
+      renderMemberSuggestions("modal");
       const sel = $("posLoyaltySelect");
       if (sel) {
         const current = sel.value;
@@ -1704,7 +1805,7 @@ Pengeluaran: ${fmtRp(exp)}`;
     function renderLoyalty() {
       const q = ($("custSearch").value || "").trim().toLowerCase();
       const filtered = customers.filter((c) =>
-        String(c.name || "").toLowerCase().includes(q) || String(c.phoneIntl || "").toLowerCase().includes(q)
+        String(c.name || "").toLowerCase().includes(q) || (String(c.phoneIntl || "").toLowerCase().includes(q) || normalizeWaPhone(c.phoneIntl).includes(q.replace(/\D/g, "")))
       );
       const body = $("loyaltyBody");
       if (!filtered.length) {
@@ -1809,7 +1910,12 @@ Pengeluaran: ${fmtRp(exp)}`;
       $("custMsg").textContent = `Member terdaftar (ID: ${memberId}).`;
     });
 
-    $("custSearch").addEventListener("input", renderLoyalty);
+    $("custSearch").addEventListener("input", (e) => {
+      const val = String(e.target.value || "");
+      if (val === "0") e.target.value = "62";
+      else if (/^0\d/.test(val)) e.target.value = "62" + val.replace(/\D/g, "").replace(/^0+/, "");
+      renderLoyalty();
+    });
 
     $("attSubmitBtn").addEventListener("click", async () => {
       const staffName = $("attName").value.trim();
