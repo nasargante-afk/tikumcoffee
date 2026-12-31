@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Titik Kumpul Coffee — Pesan Mandiri</title>
+  <link rel="icon" href="./icon-192.png" />
   <style>
     :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --accent-soft:#e6f2ed; }
     * { box-sizing: border-box; }
@@ -82,7 +83,9 @@
 
   <main id="order-main" class="hidden">
     <section class="card">
-      <h2 style="margin:0 0 12px;">Menu</h2>
+      <h2 style="margin:0 0 10px;">Menu</h2>
+      <input id="menu-search" placeholder="Cari menu (cth: kopi susu, snack)..." style="margin-bottom:8px;" />
+      <div id="menu-cats" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
       <div id="menu-list" class="menu-grid"></div>
     </section>
 
@@ -116,6 +119,15 @@
       query,
       where
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    function escHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     const STORAGE_MEMBER_PHONE = "tikum_member_phone";
     const STORAGE_MEMBER_CACHE = "tikum_member_cache";
@@ -153,8 +165,10 @@
     function startMenuListener() {
       if (menuStarted) return;
       menuStarted = true;
-      onSnapshot(query(collection(db, "menu"), where("active", "==", true)), (snap) => {
-        menu = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      onSnapshot(collection(db, "menu"), (snap) => {
+        menu = snap.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(m => m.active !== false);
         renderMenu();
       });
     }
@@ -176,7 +190,7 @@
         memberBadge.textContent = "Member";
         memberBadge.classList.remove("badge-guest");
         memberBanner.classList.remove("hidden");
-        memberBannerText.textContent = `Member: ${member.name || "Pelanggan"} (${phone}) • Poin: ${member.points ?? member.stamps ?? 0}`;
+        memberBannerText.textContent = `Member: ${member.name || "Pelanggan"} (${phone}) • Stempel: ${member.stamps ?? member.points ?? 0}/${member.targetStamps ?? 10}`;
         if (!custNameEl.value && member.name) custNameEl.value = member.name;
         if (phone) custPhoneEl.value = phone;
       } else {
@@ -219,25 +233,26 @@
         if (cache[phone]) return cache[phone];
       } catch (_) {}
 
-      try {
-        const snap = await getDoc(doc(db, "loyalty_members", phone));
-        if (snap.exists()) {
-          const data = { id: snap.id, phone, ...snap.data() };
-          if (data.active === false) return null;
-          saveMemberCache(phone, data);
-          return data;
-        }
-      } catch (_) {}
-
-      try {
-        const snap2 = await getDoc(doc(db, "members", phone));
-        if (snap2.exists()) {
-          const data = { id: snap2.id, phone, ...snap2.data() };
-          if (data.active === false) return null;
-          saveMemberCache(phone, data);
-          return data;
-        }
-      } catch (_) {}
+      for (const colName of ["customers", "loyalty_members", "members"]) {
+        try {
+          const snap = await getDoc(doc(db, colName, phone));
+          if (snap.exists()) {
+            const raw = snap.data() || {};
+            if (raw.active === false) return null;
+            const data = {
+              id: snap.id,
+              phone: normalizePhone(raw.phoneIntl || raw.phone || phone),
+              name: raw.name || "Pelanggan",
+              stamps: Number(raw.stamps ?? 0),
+              points: Number(raw.points ?? raw.stamps ?? 0),
+              targetStamps: Number(raw.targetStamps ?? 10),
+              ...raw
+            };
+            saveMemberCache(phone, data);
+            return data;
+          }
+        } catch (_) {}
+      }
 
       return null;
     }
@@ -277,17 +292,24 @@
       }
 
       const memberData = {
+        memberId: phone,
         name,
         phone,
+        phoneIntl: phone,
         active: true,
         points: 0,
         stamps: 0,
+        targetStamps: 10,
+        totalOrders: 0,
+        rewardAvailable: false,
+        waConsent: true,
         source: "order_portal",
+        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       };
 
       try {
-        await setDoc(doc(db, "loyalty_members", phone), memberData, { merge: true });
+        await setDoc(doc(db, "customers", phone), memberData, { merge: true });
       } catch (_) {}
 
       saveMemberCache(phone, memberData);
@@ -327,16 +349,44 @@
       showGateChoice(urlPhone);
     }
 
+    let selectedCat = "Semua";
+
+    function renderCategoryBar() {
+      const bar = document.getElementById("menu-cats");
+      if (!bar) return;
+      const cats = ["Semua", ...Array.from(new Set(menu.map(m => (m.category || "Menu").trim()).filter(Boolean)))];
+      if (!cats.includes(selectedCat)) selectedCat = "Semua";
+      bar.innerHTML = cats.map(c => {
+        const active = c === selectedCat;
+        return `<button type="button" class="btn-ghost" data-cat="${escHtml(c)}" style="${active ? "background:var(--accent);color:#fff;border-color:var(--accent);" : ""}">${escHtml(c)}</button>`;
+      }).join("");
+      bar.querySelectorAll("[data-cat]").forEach(btn => {
+        btn.onclick = () => {
+          selectedCat = btn.dataset.cat;
+          renderCategoryBar();
+          renderMenu();
+        };
+      });
+    }
+
     function renderMenu() {
-      document.getElementById("menu-list").innerHTML = menu.map(m => `
+      renderCategoryBar();
+      const q = (document.getElementById("menu-search")?.value || "").trim().toLowerCase();
+      const filtered = menu.filter(m => {
+        const cat = (m.category || "Menu").trim();
+        const matchCat = selectedCat === "Semua" || cat === selectedCat;
+        const matchQ = !q || String(m.name || "").toLowerCase().includes(q) || cat.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+      document.getElementById("menu-list").innerHTML = filtered.map(m => `
         <div class="item">
           <div>
-            <div class="name">${m.name}</div>
-            <div class="meta">${m.category || "Menu"} • ${fmtRp(m.price)}</div>
+            <div class="name">${escHtml(m.name)}</div>
+            <div class="meta">${escHtml(m.category || "Menu")} • ${fmtRp(m.price || 0)}</div>
           </div>
-          <button class="btn-primary" data-add="${m.id}">+ Tambah</button>
+          <button class="btn-primary" data-add="${escHtml(m.id)}">+ Tambah</button>
         </div>
-      `).join("") || `<p class="muted">Menu belum tersedia.</p>`;
+      `).join("") || `<p class="muted">Menu belum tersedia atau tidak cocok.</p>`;
 
       document.querySelectorAll("[data-add]").forEach(btn => {
         btn.onclick = () => {
@@ -357,7 +407,7 @@
       } else {
         box.innerHTML = cart.map((c, i) => `
           <div class="row">
-            <div>${c.name} <span class="muted">x${c.qty}</span></div>
+            <div>${escHtml(c.name)} <span class="muted">x${Number(c.qty || 1)}</span></div>
             <div style="display:flex;gap:4px;">
               <button class="btn-ghost" data-d="${i}:-1">-</button>
               <button class="btn-ghost" data-d="${i}:1">+</button>
@@ -379,31 +429,50 @@
 
     document.getElementById("btn-send").onclick = async () => {
       if (!cart.length) return alert("Pilih menu dulu.");
-      const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
-      const hppTotal = cart.reduce((s, c) => s + (c.hpp || 0) * c.qty, 0);
-      const phoneInput = normalizePhone(document.getElementById("cust-phone").value);
-      const customerPhone = sessionMode === "member" && activeMember
-        ? normalizePhone(activeMember.phone || activeMember.id || phoneInput)
-        : phoneInput;
+      const sendBtn = document.getElementById("btn-send");
+      const statusMsg = document.getElementById("status-msg");
+      sendBtn.disabled = true;
+      statusMsg.textContent = "Mengirim pesanan...";
+      try {
+        const total = cart.reduce((s, c) => s + Number(c.price || 0) * Number(c.qty || 1), 0);
+        const hppTotal = cart.reduce((s, c) => s + Number(c.hpp || 0) * Number(c.qty || 1), 0);
+        const phoneInput = normalizePhone(document.getElementById("cust-phone").value);
+        const customerPhone = sessionMode === "member" && activeMember
+          ? normalizePhone(activeMember.phone || activeMember.id || phoneInput)
+          : phoneInput;
+        const customerId = sessionMode === "member" && customerPhone ? customerPhone : null;
 
-      await addDoc(collection(db, "orders"), {
-        table: tableCode,
-        customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
-        customerPhone,
-        isMember: sessionMode === "member",
-        note: document.getElementById("cust-note").value.trim(),
-        items: cart,
-        total,
-        hppTotal,
-        status: "pending",
-        createdAt: serverTimestamp()
-      });
-      cart = [];
-      document.getElementById("cust-note").value = "";
-      renderCart();
-      document.getElementById("status-msg").textContent = "Pesanan terkirim. Silakan tunggu di meja atau bayar di kasir.";
+        await addDoc(collection(db, "orders"), {
+          table: tableCode,
+          customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
+          customerPhone,
+          customerId,
+          loyaltyStamped: false,
+          isMember: sessionMode === "member",
+          source: "order_qr",
+          note: document.getElementById("cust-note").value.trim(),
+          items: cart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
+          subtotal: total,
+          discountAmount: 0,
+          total,
+          hppTotal,
+          status: "pending",
+          paymentMethod: "Cash",
+          createdAt: serverTimestamp()
+        });
+        cart = [];
+        document.getElementById("cust-note").value = "";
+        renderCart();
+        statusMsg.textContent = "Pesanan terkirim. Silakan tunggu di meja atau bayar di kasir.";
+      } catch (err) {
+        console.error("Send order error:", err);
+        statusMsg.textContent = "Gagal mengirim pesanan. Coba lagi.";
+      } finally {
+        sendBtn.disabled = false;
+      }
     };
 
+    document.getElementById("menu-search")?.addEventListener("input", renderMenu);
     initPortal();
     renderCart();
   </script>
