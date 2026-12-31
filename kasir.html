@@ -682,6 +682,18 @@ ${statusLine}`;
       return total > 0 ? total : 1;
     }
 
+    async function resolveOrderCustomerId(ord) {
+      if (!ord) return null;
+      if (ord.customerId) return ord.customerId;
+      const rawPhone = ord.customerPhone || ord.waPhone || ord.phoneIntl || ord.phone || "";
+      const norm = normalizeWaPhone(rawPhone);
+      if (norm.length >= 9) {
+        const cust = await ensureCustomerByPhone(norm, ord.customerName || norm);
+        return cust ? cust.id : norm;
+      }
+      return null;
+    }
+
     async function awardLoyaltyStamp(orderId, customerId, actor = "kasir") {
       if (!customerId || !orderId) return;
       const orderRef = doc(db, "orders", orderId);
@@ -998,10 +1010,12 @@ ${statusLine}`;
       if (!posCart.length) return;
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
-      const rawMember = ($("modalMemberInput")?.value || "").trim();
-      const matchedCust = rawMember ? resolveCustomerByWaOrId(rawMember) : null;
+      const rawMember = ($("modalMemberInput")?.value || $("posLoyaltyInput")?.value || "").trim();
+      const inputCustName = ($("modalCustomerInput")?.value || $("posCustomer")?.value || "").trim();
+      const matchedCust = rawMember ? await ensureCustomerByPhone(rawMember, inputCustName || rawMember) : null;
       const customerId = matchedCust ? matchedCust.id : null;
       const selectedCust = matchedCust;
+      const customerPhone = rawMember ? normalizeWaPhone(rawMember) : "";
       const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
 
       if (method === "merge_order") {
@@ -1033,6 +1047,7 @@ ${statusLine}`;
         table: tableLabel,
         customerName: ($("modalCustomerInput")?.value || $("posCustomer")?.value || "").trim() || selectedCust?.name || "-",
         customerId,
+        customerPhone,
         loyaltyStamped: false,
         note: $("posNote").value.trim(),
         items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
@@ -1257,14 +1272,17 @@ ${statusLine}`;
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
       const rawPosMember = ($("posLoyaltyInput")?.value || "").trim();
-      const matchedPosCust = resolveCustomerByWaOrId(rawPosMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const inputPosName = ($("posCustomer")?.value || "").trim();
+      const matchedPosCust = rawPosMember ? await ensureCustomerByPhone(rawPosMember, inputPosName || rawPosMember) : null;
       const customerId = matchedPosCust ? matchedPosCust.id : null;
       const selectedCust = matchedPosCust;
+      const customerPhone = rawPosMember ? normalizeWaPhone(rawPosMember) : "";
 
       const payload = {
         table: $("posTable").value.trim() || "Takeaway",
         customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
         customerId,
+        customerPhone,
         loyaltyStamped: false,
         note: $("posNote").value.trim(),
         items: posCart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
@@ -1328,7 +1346,8 @@ ${statusLine}`;
         openSettleMethodModal(ord, async (method) => {
           await updateDoc(doc(db, "orders", id), { status: "paid", paymentMethod: method, settledAt: serverTimestamp(), settledDate: todayStr() });
           if (deduct && ord) await deductRecipeStock(ord.items);
-          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+          const resolvedCustId = await resolveOrderCustomerId(ord);
+      if (resolvedCustId) await awardLoyaltyStamp(id, resolvedCustId, "kasir");
         });
       };
       document.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.pay, true)));
@@ -1542,6 +1561,27 @@ Pengeluaran: ${fmtRp(exp)}`;
       const byPhone = customers.find((c) => normalizeWaPhone(c.phoneIntl) === norm || String(c.phoneIntl || "").trim() === clean);
       if (byPhone) return byPhone;
       return customers.find((c) => c.id === clean) || null;
+    }
+
+    async function ensureCustomerByPhone(rawPhone, fallbackName = "-") {
+      const norm = normalizeWaPhone(rawPhone);
+      if (norm.length < 9) return null;
+      const existing = resolveCustomerByWaOrId(norm);
+      if (existing) return existing;
+      const cleanName = (fallbackName && fallbackName !== "-") ? String(fallbackName).trim() : norm;
+      const newMember = {
+        memberId: norm,
+        name: cleanName,
+        phoneIntl: norm,
+        stamps: 0,
+        targetStamps: TARGET_STAMPS,
+        totalOrders: 0,
+        rewardAvailable: false,
+        waConsent: true,
+        createdAt: serverTimestamp()
+      };
+      await setDoc(doc(db, "customers", norm), newMember, { merge: true });
+      return { id: norm, ...newMember };
     }
 
     function renderLoyaltySelect() {
@@ -1790,7 +1830,8 @@ Pengeluaran: ${fmtRp(exp)}`;
           openSettleMethodModal(ord, async (method) => {
             await updateDoc(doc(db, "orders", id), { status: "paid", paymentMethod: method, settledAt: serverTimestamp(), settledDate: todayStr() });
             if (ord && ord.status === "pending") await deductRecipeStock(ord.items);
-            if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+            const resolvedCustId = await resolveOrderCustomerId(ord);
+      if (resolvedCustId) await awardLoyaltyStamp(id, resolvedCustId, "kasir");
           });
         });
       });
@@ -2009,7 +2050,8 @@ Pengeluaran: ${fmtRp(exp)}`;
         settledDate
       });
       if (deductStock && ord) await deductRecipeStock(ord.items);
-      if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+      const resolvedCustId = await resolveOrderCustomerId(ord);
+      if (resolvedCustId) await awardLoyaltyStamp(id, resolvedCustId, "kasir");
       if ($("historyDate")) $("historyDate").value = settledDate;
       if ($("historyPeriodMode")) $("historyPeriodMode").value = "day";
       syncHistoryPeriodInputs();
