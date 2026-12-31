@@ -444,9 +444,7 @@
             </div>
             <div class="row" style="margin:0;">
               <select id="historyFilterStatus" style="max-width:160px;">
-                <option value="all">Lunas &amp; Piutang</option>
                 <option value="paid">Lunas saja</option>
-                <option value="debt">Piutang saja</option>
               </select>
               <select id="historyPeriodMode" style="max-width:155px;">
                 <option value="day">Hari</option>
@@ -1724,12 +1722,13 @@ Pengeluaran: ${fmtRp(exp)}`;
             <td><strong>${fmtRp(o.total || 0)}</strong></td>
             <td><span class="${badgeClass}">${label}</span></td>
             <td>
-              ${o.status !== "paid"
-                ? `<div class="row" style="margin:0; gap:6px;">
-                    <button class="primary" data-all-pay="${o.id}">Lunasi</button>
-                    ${o.status !== "debt" ? `<button class="warn" data-all-debt="${o.id}">Piutang</button>` : ""}
-                  </div>`
-                : '<span class="muted">-</span>'}
+              <div class="row" style="margin:0; gap:6px;">
+                ${o.status !== "paid"
+                  ? `<button class="primary" data-all-pay="${o.id}">Lunasi</button>
+                     ${o.status !== "debt" ? `<button class="warn" data-all-debt="${o.id}">Piutang</button>` : ""}`
+                  : ""}
+                <button class="danger" data-all-del="${o.id}">Hapus</button>
+              </div>
             </td>
           </tr>`;
       }).join("") || '<tr><td colspan="7" class="muted">Belum ada pesanan.</td></tr>';
@@ -1750,14 +1749,26 @@ Pengeluaran: ${fmtRp(exp)}`;
           await updateDoc(doc(db, "orders", id), { status: "debt" });
         });
       });
+      body.querySelectorAll("[data-all-del]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!confirm("Hapus pesanan ini?")) return;
+          try {
+            await deleteDoc(doc(db, "orders", b.dataset.allDel));
+            if ($("ordersMsg")) $("ordersMsg").textContent = "Pesanan berhasil dihapus.";
+          } catch (err) {
+            console.error("Delete order error:", err);
+            if ($("ordersMsg")) $("ordersMsg").textContent = "Gagal menghapus pesanan (cek Firestore Rules).";
+          }
+        });
+      });
     }
 
     function renderSalesHistory() {
       const filter = $("historyFilterStatus")?.value || "all";
 
       const dayOrders = orders.filter((o) => {
-        if (o.status !== "paid" && o.status !== "debt") return false;
-        if (filter !== "all" && o.status !== filter) return false;
+        if (o.status !== "paid") return false;
+        if (filter && filter !== "all" && filter !== "paid" && o.status !== filter) return false;
         return matchesHistoryPeriod(getOrderHistoryDateStr(o));
       });
 
@@ -1806,8 +1817,8 @@ Pengeluaran: ${fmtRp(exp)}`;
     function getFilteredHistoryOrders() {
       const filter = $("historyFilterStatus")?.value || "all";
       const dayOrders = orders.filter((o) => {
-        if (o.status !== "paid" && o.status !== "debt") return false;
-        if (filter !== "all" && o.status !== filter) return false;
+        if (o.status !== "paid") return false;
+        if (filter && filter !== "all" && filter !== "paid" && o.status !== filter) return false;
         return matchesHistoryPeriod(getOrderHistoryDateStr(o));
       });
       return [...dayOrders].sort((a, b) =>

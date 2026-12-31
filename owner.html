@@ -152,7 +152,7 @@
           </div>
           <div id="ingMsg" class="muted" style="margin-bottom:8px;"></div>
           <table>
-            <thead><tr><th>Bahan</th><th>Harga / Satuan</th><th>Stok</th><th>Min. Stok</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Bahan</th><th>Harga / Satuan</th><th>Stok</th><th>Nilai Tersisa</th><th>Min. Stok</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody id="ingBody"></tbody>
           </table>
         </div>
@@ -413,15 +413,19 @@
 
       const body = $("ingBody");
       body.innerHTML = "";
+      let totalInventoryValue = 0;
       for (const i of ingredients) {
         const minS = Number(i.minStock ?? 0);
         const stockVal = Number(i.stock ?? 0);
+        const remainingVal = stockVal * Number(i.unitCost || 0);
+        totalInventoryValue += remainingVal;
         const isLow = minS > 0 && stockVal <= minS;
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td><strong>${i.name}</strong></td>
           <td>${fmtRp(i.unitCost || 0)} / ${i.unit || "unit"}</td>
           <td>${stockVal} ${i.unit || ""}</td>
+          <td><strong>${fmtRp(remainingVal)}</strong></td>
           <td>${minS > 0 ? `${minS} ${i.unit || ""}` : "-"}</td>
           <td>${isLow ? '<span class="badge-low">Menipis</span>' : '<span class="badge-ok">Aman</span>'}</td>
           <td>
@@ -432,6 +436,11 @@
           </td>`;
         body.appendChild(tr);
       }
+      const sumTr = document.createElement("tr");
+      sumTr.innerHTML = `
+        <td colspan="3" style="text-align:right;"><strong>Total Nilai Bahan Tersisa</strong></td>
+        <td colspan="4"><strong>${fmtRp(totalInventoryValue)}</strong></td>`;
+      body.appendChild(sumTr);
       body.querySelectorAll("[data-edit-ing]").forEach((b) => {
         b.addEventListener("click", () => {
           const item = ingredients.find((x) => x.id === b.dataset.editIng);

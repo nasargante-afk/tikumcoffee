@@ -92,14 +92,9 @@
       </div>
 
       <h3 style="margin:0 0 10px;">Keranjang Anda</h3>
-      <input id="cust-name" placeholder="Nama panggilan (opsional)" />
-      <input id="cust-phone" placeholder="No. WA (opsional)" />
-      <select id="cust-temp">
-        <option value="Es">Es (Normal)</option>
-        <option value="Less Ice">Less Ice</option>
-        <option value="Panas">Panas</option>
-      </select>
-      <input id="cust-note" placeholder="Catatan (cth: gula dikit, bold)" />
+      <input id="cust-name" placeholder="Nama" />
+      <input id="cust-phone" placeholder="Nomor WA" />
+      <input id="cust-note" placeholder="Catatan manual (cth: es normal, gula dikit)" />
       <div id="cart-box"></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:10px 0;" />
       <div class="row"><strong>Total</strong><strong id="cart-total">Rp 0</strong></div>
@@ -396,7 +391,6 @@
         customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
         customerPhone,
         isMember: sessionMode === "member",
-        temp: document.getElementById("cust-temp").value,
         note: document.getElementById("cust-note").value.trim(),
         items: cart,
         total,
