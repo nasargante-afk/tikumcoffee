@@ -300,7 +300,15 @@
           <h2>Daftar Pengeluaran</h2>
           <div class="row">
             <input id="expTitle" placeholder="Keperluan (cth: Es batu, Gas, Susu)" />
-            <input id="expCategory" placeholder="Kategori (cth: Operasional)" />
+            <select id="expCategory" style="max-width:150px;">
+              <option value="Bahan">Bahan</option>
+              <option value="Peralatan">Peralatan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+            <select id="expIngredient" style="max-width:180px;">
+              <option value="">-- Pilih Bahan --</option>
+            </select>
+            <input id="expQty" type="number" min="0" step="any" placeholder="Qty masuk" style="max-width:120px;" />
             <input id="expAmount" type="number" min="0" placeholder="Nominal (Rp)" />
             <select id="expMethod" style="max-width:140px;">
               <option value="Cash">Cash</option>
@@ -308,6 +316,12 @@
               <option value="Transfer">Transfer</option>
             </select>
             <button id="expSaveBtn" class="primary">Simpan</button>
+          </div>
+          <div class="row" style="margin:8px 0;">
+            <button type="button" class="ghost" data-exp-filter="Semua">Semua</button>
+            <button type="button" class="ghost" data-exp-filter="Bahan">Bahan</button>
+            <button type="button" class="ghost" data-exp-filter="Peralatan">Peralatan</button>
+            <button type="button" class="ghost" data-exp-filter="Lainnya">Lainnya</button>
           </div>
           <table>
             <thead><tr><th>Tanggal</th><th>Keperluan</th><th>Kategori</th><th>Metode</th><th>Nominal</th><th>Aksi</th></tr></thead>
@@ -1337,11 +1351,31 @@ ${statusLine}`;
       });
     }
 
+    let expFilter = "Semua";
+    let kasirIngredients = [];
+
+    function renderExpIngredientOptions() {
+      const sel = $("expIngredient");
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">-- Pilih Bahan --</option>' +
+        kasirIngredients.map((i) => `<option value="${i.id}">${i.name} (${i.stock ?? 0} ${i.unit || ""})</option>`).join("");
+      sel.value = cur;
+    }
+
+    function toggleExpIngredientFields() {
+      const isBahan = $("expCategory") && $("expCategory").value === "Bahan";
+      if ($("expIngredient")) $("expIngredient").style.display = isBahan ? "" : "none";
+      if ($("expQty")) $("expQty").style.display = isBahan ? "" : "none";
+    }
+
     function renderExpenses() {
-      const sorted = [...expenses].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      const sorted = [...expenses]
+        .filter((e) => expFilter === "Semua" || (e.category || "Lainnya") === expFilter)
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       $("expBody").innerHTML = sorted.map((e) => `
         <tr>
-          <td>${toDateStr(e.createdAt)}</td><td>${e.title}</td><td>${e.category || "-"}</td><td>${e.paymentMethod || "Cash"}</td>
+          <td>${toDateStr(e.createdAt)}</td><td>${e.title}${e.qty ? ` <span class="muted">(+${e.qty})</span>` : ""}</td><td>${e.category || "-"}</td><td>${e.paymentMethod || "Cash"}</td>
           <td>${fmtRp(e.amount || 0)}</td>
           <td><button class="danger" data-del-exp="${e.id}">Hapus</button></td>
         </tr>`).join("") || '<tr><td colspan="6" class="muted">Belum ada pengeluaran.</td></tr>';
@@ -1602,14 +1636,33 @@ Pengeluaran: ${fmtRp(exp)}`;
       $("attMsg").textContent = "Absen tercatat.";
     });
 
+    $("expCategory").addEventListener("change", toggleExpIngredientFields);
+    toggleExpIngredientFields();
+
+    document.querySelectorAll("[data-exp-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        expFilter = btn.dataset.expFilter;
+        renderExpenses();
+      });
+    });
+
     $("expSaveBtn").addEventListener("click", async () => {
       const title = $("expTitle").value.trim();
       const amount = Number($("expAmount").value || 0);
+      const category = $("expCategory").value || "Lainnya";
+      const ingredientId = category === "Bahan" ? ($("expIngredient").value || "") : "";
+      const qty = category === "Bahan" ? Number($("expQty").value || 0) : 0;
       if (!title || amount <= 0) return;
       await addDoc(collection(db, "expenses"), {
-        title, category: $("expCategory").value.trim() || "Operasional", amount, paymentMethod: $("expMethod").value, createdAt: serverTimestamp()
+        title, category, ingredientId, qty, amount, paymentMethod: $("expMethod").value, createdAt: serverTimestamp()
       });
-      $("expTitle").value = $("expCategory").value = $("expAmount").value = "";
+      if (category === "Bahan" && ingredientId && qty > 0) {
+        await updateDoc(doc(db, "ingredients", ingredientId), {
+          stock: increment(qty)
+        });
+      }
+      $("expTitle").value = $("expAmount").value = $("expQty").value = "";
+      $("expIngredient").value = "";
     });
 
 
@@ -1951,6 +2004,7 @@ Pengeluaran: ${fmtRp(exp)}`;
       });
       onSnapshot(collection(db, "orders"), (snap) => { orders = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); renderAllOrders(); renderDebtsTab(); renderSalesHistory(); });
       onSnapshot(collection(db, "expenses"), (snap) => { expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpenses(); renderReportSection(); });
+    onSnapshot(collection(db, "ingredients"), (snap) => { kasirIngredients = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderExpIngredientOptions(); });
       onSnapshot(collection(db, "attendance"), (snap) => { attendance = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderAttendance(); });
       onSnapshot(collection(db, "manualReports"), (snap) => { manualReports = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderReportSection(); });
       onSnapshot(collection(db, "customers"), (snap) => {
