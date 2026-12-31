@@ -434,9 +434,18 @@
     async function initPortal() {
       const savedPhone = normalizePhone(localStorage.getItem(STORAGE_MEMBER_PHONE) || "");
       const candidatePhone = urlPhone || savedPhone;
+      const isGeneralQr = !urlPhone && tableCode.toLowerCase() === "umum";
+      const allowAutoEnter = params.get("auto") === "1";
 
       if (forceRegister) {
         showGateChoice(candidatePhone);
+        return;
+      }
+
+      // QR Umum (tanpa ?phone=) wajib menampilkan portal Selamat Datang terlebih dulu
+      // agar pelanggan bisa memilih Daftar Member, Buat Pesanan, atau Cek Stempel.
+      if (isGeneralQr && !allowAutoEnter) {
+        showGateChoice(savedPhone);
         return;
       }
 
