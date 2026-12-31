@@ -84,6 +84,9 @@
 
     pre.report-box { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:pre-wrap; font-size:13px; margin:0; }
   </style>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#1f5c46" />
 </head>
 <body>
   <div id="authGate" class="card auth-box">
@@ -1759,6 +1762,11 @@ Pengeluaran: ${fmtRp(exp)}`;
         renderLoyaltySelect();
         renderLoyalty();
       });
+    }
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
   </script>
 </body>
