@@ -299,14 +299,15 @@
         <div class="card">
           <h2>Daftar Pengeluaran</h2>
           <div class="row">
-            <input id="expTitle" placeholder="Keperluan (cth: Es batu, Gas, Susu)" />
+            <input id="expTitle" placeholder="Keperluan (cth: Susu UHT, Es batu, Gas)" />
             <select id="expCategory" style="max-width:150px;">
               <option value="Bahan">Bahan</option>
               <option value="Peralatan">Peralatan</option>
               <option value="Lainnya">Lainnya</option>
             </select>
-            <select id="expIngredient" style="max-width:180px;">
+            <select id="expIngredient" style="max-width:190px;">
               <option value="">-- Pilih Bahan --</option>
+              <option value="__lainnya__">Lainnya (input manual)</option>
             </select>
             <input id="expQty" type="number" min="0" step="any" placeholder="Qty masuk" style="max-width:120px;" />
             <input id="expAmount" type="number" min="0" placeholder="Nominal (Rp)" />
@@ -1356,15 +1357,30 @@ ${statusLine}`;
       const sel = $("expIngredient");
       if (!sel) return;
       const cur = sel.value;
-      sel.innerHTML = '<option value="">-- Pilih Bahan --</option>' +
-        kasirIngredients.map((i) => `<option value="${i.id}">${i.name} (${i.stock ?? 0} ${i.unit || ""})</option>`).join("");
-      sel.value = cur;
+      const opts = kasirIngredients.map((i) =>
+        `<option value="${i.id}">${i.name} (${i.stock ?? 0} ${i.unit || ""})</option>`
+      ).join("");
+      sel.innerHTML = `<option value="">-- Pilih Bahan --</option>${opts}<option value="__lainnya__">Lainnya (input manual)</option>`;
+      if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+    }
+
+    function findMatchingIngredient(title) {
+      const q = String(title || "").trim().toLowerCase();
+      if (!q) return null;
+      return kasirIngredients.find((i) => String(i.name || "").trim().toLowerCase() === q)
+        || kasirIngredients.find((i) => q.includes(String(i.name || "").trim().toLowerCase()) && String(i.name || "").trim().length >= 3)
+        || null;
     }
 
     function toggleExpIngredientFields() {
       const isBahan = $("expCategory") && $("expCategory").value === "Bahan";
+      const selVal = $("expIngredient") ? $("expIngredient").value : "";
       if ($("expIngredient")) $("expIngredient").style.display = isBahan ? "" : "none";
       if ($("expQty")) $("expQty").style.display = isBahan ? "" : "none";
+      if (isBahan && selVal && selVal !== "__lainnya__" && $("expTitle") && !$("expTitle").value.trim()) {
+        const found = kasirIngredients.find((i) => i.id === selVal);
+        if (found) $("expTitle").value = found.name || "";
+      }
     }
 
     function renderExpenses() {
@@ -1644,15 +1660,35 @@ Pengeluaran: ${fmtRp(exp)}`;
       });
     });
 
+    $("expIngredient")?.addEventListener("change", () => {
+      const selVal = $("expIngredient").value;
+      if (selVal && selVal !== "__lainnya__" && $("expTitle")) {
+        const found = kasirIngredients.find((i) => i.id === selVal);
+        if (found && !$("expTitle").value.trim()) $("expTitle").value = found.name || "";
+      }
+    });
+
     $("expSaveBtn").addEventListener("click", async () => {
       const title = $("expTitle").value.trim();
       const amount = Number($("expAmount").value || 0);
       const category = $("expCategory").value || "Lainnya";
-      const ingredientId = category === "Bahan" ? ($("expIngredient").value || "") : "";
       const qty = category === "Bahan" ? Number($("expQty").value || 0) : 0;
+      const selVal = category === "Bahan" ? ($("expIngredient")?.value || "") : "";
+      const isLainnya = selVal === "__lainnya__";
+      const matchedIng = category === "Bahan"
+        ? (selVal && !isLainnya ? kasirIngredients.find((i) => i.id === selVal) : findMatchingIngredient(title))
+        : null;
+      const ingredientId = matchedIng ? matchedIng.id : "";
       if (!title || amount <= 0) return;
       await addDoc(collection(db, "expenses"), {
-        title, category, ingredientId, qty, amount, paymentMethod: $("expMethod").value, createdAt: serverTimestamp()
+        title,
+        category,
+        ingredientId,
+        ingredientOption: isLainnya ? "lainnya" : (ingredientId || ""),
+        qty,
+        amount,
+        paymentMethod: $("expMethod").value,
+        createdAt: serverTimestamp()
       });
       if (category === "Bahan" && ingredientId && qty > 0) {
         await updateDoc(doc(db, "ingredients", ingredientId), {
@@ -1660,7 +1696,7 @@ Pengeluaran: ${fmtRp(exp)}`;
         });
       }
       $("expTitle").value = $("expAmount").value = $("expQty").value = "";
-      $("expIngredient").value = "";
+      if ($("expIngredient")) $("expIngredient").value = "";
     });
 
 

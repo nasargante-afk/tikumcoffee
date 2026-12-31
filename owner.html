@@ -83,12 +83,15 @@
         <div class="card">
           <h2>Dashboard</h2>
           <div class="grid-kpi">
+            <div class="kpi"><div class="label">Rekap Penjualan (pcs)</div><div id="kpiSalesPcs" class="val">0 pcs</div></div>
             <div class="kpi"><div class="label">Omset Lunas</div><div id="kpiOmset" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Estimasi HPP</div><div id="kpiHpp" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Estimasi Laba Kotor</div><div id="kpiLaba" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Total Pengeluaran</div><div id="kpiExpense" class="val">Rp 0</div></div>
+            <div class="kpi"><div class="label">Arus Kas (Profit)</div><div id="kpiCashflow" class="val">Rp 0</div></div>
             <div class="kpi"><div class="label">Piutang Tertahan</div><div id="kpiPiutang" class="val">Rp 0</div></div>
           </div>
+          <div id="kpiCashflowNote" class="muted" style="margin-top:8px;">Pemasukan - Pengeluaran = Profit</div>
         </div>
         <div class="card">
           <h3>Notifikasi Minimal Jumlah Bahan</h3>
@@ -277,18 +280,30 @@
     });
 
     function calcDashboard() {
-      let omset = 0, hpp = 0, piutang = 0;
+      let omset = 0, hpp = 0, piutang = 0, salesPcs = 0;
       for (const o of orders) {
         const total = Number(o.total || 0);
         const hppO = Number(o.hppTotal || 0);
-        if (o.status === "paid") { omset += total; hpp += hppO; }
+        if (o.status === "paid") {
+          omset += total;
+          hpp += hppO;
+          const items = Array.isArray(o.items) ? o.items : [];
+          salesPcs += items.reduce((sum, it) => sum + Number(it?.qty || 0), 0);
+        }
         if (o.status === "debt") { piutang += total; }
       }
       const exp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const profit = omset - exp;
+      $("kpiSalesPcs").textContent = `${salesPcs} pcs`;
       $("kpiOmset").textContent = fmtRp(omset);
       $("kpiHpp").textContent = fmtRp(hpp);
       $("kpiLaba").textContent = fmtRp(omset - hpp);
       $("kpiExpense").textContent = fmtRp(exp);
+      $("kpiCashflow").textContent = fmtRp(profit);
+      $("kpiCashflow").style.color = profit < 0 ? "var(--danger)" : "var(--accent)";
+      if ($("kpiCashflowNote")) {
+        $("kpiCashflowNote").textContent = `Arus Kas: ${fmtRp(omset)} - ${fmtRp(exp)} = ${fmtRp(profit)}`;
+      }
       $("kpiPiutang").textContent = fmtRp(piutang);
     }
 
