@@ -52,7 +52,13 @@
     .loyalty-slot.on { background:#fff; color:#184938; border-style:solid; }
     .loyalty-preview-card.ready .loyalty-slot.on { color:#8c5808; }
     .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+    .menu-toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .view-toggle { display:inline-flex; gap:4px; }
+    .view-toggle button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
     .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; margin-bottom:12px; }
+    .menu-list-view { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+    .menu-list-view .menu-tile { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .menu-list-view .menu-tile-foot { margin-top:0; flex-shrink:0; }
     .menu-tile { border:1px solid var(--line); border-radius:10px; padding:11px; background:var(--soft); text-align:left; cursor:pointer; transition:border-color .12s, transform .12s; display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
     .menu-tile:hover { border-color:var(--accent); transform:translateY(-1px); }
     .menu-tile .cat { font-size:11px; color:var(--muted); }
@@ -137,8 +143,12 @@
 
           <div class="card">
             <h2>Input Pesanan Manual (POS)</h2>
-            <div class="row">
-              <input id="posMenuSearch" placeholder="Cari menu..." />
+            <div class="menu-toolbar">
+              <input id="posMenuSearch" placeholder="Cari menu..." style="flex:1;min-width:180px;" />
+              <div class="view-toggle" data-target="pos" role="group" aria-label="Tampilan menu kasir">
+                <button type="button" class="cat-pill active" data-view="grid">Kolom</button>
+                <button type="button" class="cat-pill" data-view="list">Daftar</button>
+              </div>
             </div>
             <div id="posCategoryPills" class="cat-pills"></div>
             <div id="posMenuGrid" class="menu-grid">
@@ -517,8 +527,12 @@
         <button type="button" id="closeOrderModalBtn" class="ghost">Tutup</button>
       </div>
 
-      <div class="row">
-        <input id="modalMenuSearch" placeholder="Cari menu di modal..." />
+      <div class="menu-toolbar">
+        <input id="modalMenuSearch" placeholder="Cari menu di modal..." style="flex:1;min-width:180px;" />
+        <div class="view-toggle" data-target="modal" role="group" aria-label="Tampilan menu modal">
+          <button type="button" class="cat-pill active" data-view="grid">Kolom</button>
+          <button type="button" class="cat-pill" data-view="list">Daftar</button>
+        </div>
       </div>
       <div id="modalCategoryPills" class="cat-pills"></div>
       <div id="modalMenuGrid" class="menu-grid"></div>
@@ -892,21 +906,33 @@ ${statusLine}`;
     let modalFlowMethod = "";
     let modalPayMethod = "Cash";
 
+    let posViewMode = "grid";
+    let modalViewMode = "grid";
+
+    function normKasirCat(raw) {
+      const cleaned = String(raw || "").replace(/\s+/g, " ").trim();
+      return cleaned || "Lainnya";
+    }
+
+    function getDynamicCategories() {
+      const map = new Map();
+      for (const m of menuItems) {
+        const label = normKasirCat(m.category);
+        const key = label.toLowerCase();
+        if (!map.has(key)) map.set(key, { key, label });
+      }
+      return [{ key: "all", label: "Semua" }, ...Array.from(map.values())];
+    }
+
     function detectCategoryKey(m) {
-      const raw = String(m.category || "").toLowerCase().trim();
-      const name = String(m.name || "").toLowerCase().trim();
-      const hay = `${raw} ${name}`;
-      if (hay.includes("es kopi") || hay.includes("ice coffee") || hay.includes("iced")) return "es_kopi";
-      if (hay.includes("kopi klasik") || hay.includes("klasik") || hay.includes("espresso") || hay.includes("tubruk") || hay.includes("v60") || hay.includes("kopi")) return "kopi_klasik";
-      if (hay.includes("non kopi") || hay.includes("non-kopi") || hay.includes("tea") || hay.includes("teh") || hay.includes("matcha") || hay.includes("coklat") || hay.includes("susu")) return "non_kopi_tea";
-      if (hay.includes("snack") || hay.includes("goreng") || hay.includes("roti") || hay.includes("kentang") || hay.includes("cemilan")) return "snack";
-      return "lainnya";
+      return normKasirCat(m.category).toLowerCase();
     }
 
     function renderCategoryPills(containerId, currentKey, onPick) {
       const box = $(containerId);
       if (!box) return;
-      box.innerHTML = CATEGORIES.map((c) =>
+      const cats = getDynamicCategories();
+      box.innerHTML = cats.map((c) =>
         `<button type="button" class="cat-pill ${currentKey === c.key ? "active" : ""}" data-cat="${c.key}">${c.label}</button>`
       ).join("");
       box.querySelectorAll("[data-cat]").forEach((b) => {
@@ -1000,23 +1026,23 @@ ${statusLine}`;
       });
     }
 
-    function buildGroupedMenuHtml(items, attrName) {
-      const groups = CATEGORIES.filter((c) => c.key !== "all");
-      const buckets = new Map(groups.map((g) => [g.key, []]));
+    function buildGroupedMenuHtml(items, attrName, mode = "grid") {
+      const groups = new Map();
       items.forEach((m) => {
-        const k = detectCategoryKey(m);
-        if (!buckets.has(k)) buckets.set(k, []);
-        buckets.get(k).push(m);
+        const label = normKasirCat(m.category);
+        const key = label.toLowerCase();
+        if (!groups.has(key)) groups.set(key, { key, label, list: [] });
+        groups.get(key).list.push(m);
       });
+      const listClass = mode === "list" ? "menu-list-view" : "menu-grid";
       const html = [];
-      for (const g of groups) {
-        const list = buckets.get(g.key) || [];
-        if (!list.length) continue;
-        const tiles = list.map((m) => `
+      for (const g of groups.values()) {
+        if (!g.list.length) continue;
+        const tiles = g.list.map((m) => `
           <div class="menu-tile">
-            <div>
-              ${m.photoUrl ? `<img src="${m.photoUrl}" alt="${m.name}" style="width:100%;height:78px;object-fit:cover;border-radius:7px;margin-bottom:6px;" />` : ""}
-              <div class="cat">${m.category || g.label}</div>
+            <div style="min-width:0;flex:1;">
+              ${mode === "grid" && m.photoUrl ? `<img src="${m.photoUrl}" alt="${m.name}" style="width:100%;height:78px;object-fit:cover;border-radius:7px;margin-bottom:6px;" />` : ""}
+              <div class="cat">${g.label}</div>
               <div class="name">${m.name}</div>
             </div>
             <div class="menu-tile-foot">
@@ -1024,7 +1050,7 @@ ${statusLine}`;
               <button type="button" class="add-menu-btn" ${attrName}="${m.id}">Tambahkan</button>
             </div>
           </div>`).join("");
-        html.push(`<div class="cat-group"><div class="cat-group-title">${g.label} (${list.length})</div><div class="menu-grid">${tiles}</div></div>`);
+        html.push(`<div class="cat-group"><div class="cat-group-title">${g.label} (${g.list.length})</div><div class="${listClass}">${tiles}</div></div>`);
       }
       return html.join("");
     }
@@ -1043,7 +1069,7 @@ ${statusLine}`;
         return;
       }
       grid.className = "";
-      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-modal-add");
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-modal-add", modalViewMode);
       grid.querySelectorAll("[data-modal-add]").forEach((btn) => {
         btn.addEventListener("click", () => addMenuToCart(btn.dataset.modalAdd, "modal"));
       });
@@ -1296,7 +1322,7 @@ ${statusLine}`;
         return;
       }
       grid.className = "";
-      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-add-menu");
+      grid.innerHTML = buildGroupedMenuHtml(filtered, "data-add-menu", posViewMode);
 
       grid.querySelectorAll("[data-add-menu]").forEach((btn) => {
         btn.addEventListener("click", () => addMenuToCart(btn.dataset.addMenu, "pos"));
@@ -1304,6 +1330,20 @@ ${statusLine}`;
     }
 
     $("posMenuSearch").addEventListener("input", renderMenuGrid);
+    document.querySelectorAll(".view-toggle[data-target=\"pos\"] button[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        posViewMode = btn.dataset.view === "list" ? "list" : "grid";
+        document.querySelectorAll(".view-toggle[data-target=\"pos\"] button[data-view]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderMenuGrid();
+      });
+    });
+    document.querySelectorAll(".view-toggle[data-target=\"modal\"] button[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        modalViewMode = btn.dataset.view === "list" ? "list" : "grid";
+        document.querySelectorAll(".view-toggle[data-target=\"modal\"] button[data-view]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderModalMenuGrid();
+      });
+    });
     $("posDiscountType").addEventListener("change", renderPosCart);
     $("posDiscountVal").addEventListener("input", renderPosCart);
 
