@@ -95,6 +95,11 @@
       </div>
 
       <h3 style="margin:0 0 10px;">Keranjang Anda</h3>
+      <label for="order-type">Tipe Pesanan</label>
+      <select id="order-type">
+        <option value="Dine In">Dine In (Makan di tempat)</option>
+        <option value="Take Away">Take Away (Bungkus / Bawa pulang)</option>
+      </select>
       <input id="cust-name" placeholder="Nama" />
       <input id="cust-phone" placeholder="Nomor WA" />
       <input id="cust-note" placeholder="Catatan manual (cth: es normal, gula dikit)" />
@@ -381,6 +386,7 @@
       document.getElementById("menu-list").innerHTML = filtered.map(m => `
         <div class="item">
           <div>
+            ${m.photoUrl ? `<img src="${escHtml(m.photoUrl)}" alt="${escHtml(m.name)}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;border:1px solid var(--line);" />` : ""}
             <div class="name">${escHtml(m.name)}</div>
             <div class="meta">${escHtml(m.category || "Menu")} • ${fmtRp(m.price || 0)}</div>
           </div>
@@ -442,8 +448,11 @@
           : phoneInput;
         const customerId = sessionMode === "member" && customerPhone ? customerPhone : null;
 
+        const orderType = document.getElementById("order-type")?.value || "Dine In";
         await addDoc(collection(db, "orders"), {
-          table: tableCode,
+          table: `${tableCode} (${orderType})`,
+          tableCode,
+          orderType,
           customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
           customerPhone,
           customerId,

@@ -129,10 +129,17 @@
             <tbody id="recipeBody"></tbody>
           </table>
           <div class="row" style="margin-top:12px; align-items:center;">
+            <input id="hppOverhead" type="number" min="0" step="any" placeholder="Overhead / porsi (Rp)" style="max-width:190px;" />
+            <div><strong>HPP Bahan:</strong> <span id="calcIngredientHppVal">Rp 0</span></div>
             <div><strong>Total HPP / Porsi:</strong> <span id="calcHppVal">Rp 0</span></div>
+            <div><strong>Margin:</strong> <span id="calcMarginRpVal">Rp 0</span> (<span id="calcMarginPctVal">0%</span>)</div>
+          </div>
+          <div class="row" style="margin-top:8px; align-items:center;">
             <input id="prodNameFromHpp" placeholder="Nama produk" />
             <input id="prodCatFromHpp" placeholder="Kategori (cth: Kopi Klasik)" />
             <input id="prodPriceFromHpp" type="number" min="0" placeholder="Harga jual" />
+            <input id="prodPhotoFromHpp" placeholder="URL foto produk (opsional)" />
+            <input id="prodPhotoFileFromHpp" type="file" accept="image/*" style="max-width:210px;" />
             <button id="saveProductFromHppBtn" class="primary">Simpan ke Produk</button>
           </div>
         </div>
@@ -164,16 +171,21 @@
       
       <section id="tab-products" class="tab-panel" style="display:none;">
         <div class="card">
-          <h2>Produk</h2>
+          <h2 id="prodFormTitle">Produk</h2>
           <div class="row">
             <input id="prodName" placeholder="Nama produk" />
             <input id="prodCat" placeholder="Kategori" />
             <input id="prodPrice" type="number" min="0" placeholder="Harga jual" />
-            <input id="prodHpp" type="number" min="0" placeholder="HPP" />
+            <input id="prodHpp" type="number" min="0" placeholder="HPP bahan" />
+            <input id="prodOverhead" type="number" min="0" step="any" placeholder="Overhead (Rp)" />
+            <input id="prodPhoto" placeholder="URL foto produk (opsional)" />
+            <input id="prodPhotoFile" type="file" accept="image/*" style="max-width:210px;" />
             <button id="saveProdBtn" class="primary">Simpan</button>
+            <button id="cancelEditProdBtn" type="button" class="ghost" style="display:none;">Batal Edit</button>
           </div>
+          <div id="prodMsg" class="muted" style="margin-bottom:8px;"></div>
           <table>
-            <thead><tr><th>Produk</th><th>Kategori</th><th>Harga</th><th>HPP</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Foto</th><th>Produk</th><th>Kategori</th><th>Harga</th><th>HPP</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody id="prodBody"></tbody>
           </table>
         </div>
@@ -224,11 +236,55 @@
     const $ = (id) => document.getElementById(id);
     let ownerPin = "9999";
     let ingredients = [];
+    let menuProducts = [];
     let recipeItems = [];
     let orders = [];
     let expenses = [];
     let attendance = [];
     let editingIngId = null;
+    let editingProdId = null;
+
+    function escOwnerHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fileToCompressedDataUrl(file, maxSize = 480, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round((img.width || 1) * scale));
+            const h = Math.max(1, Math.round((img.height || 1) * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function calcMarginInfo(price, hpp) {
+      const p = Number(price || 0);
+      const c = Number(hpp || 0);
+      const diff = p - c;
+      const pct = p > 0 ? (diff / p) * 100 : 0;
+      return { diff, pct };
+    }
 
     const defaultBaseUrl = () => {
       const url = new URL("./order.html", window.location.href);
@@ -310,12 +366,12 @@
     function renderRecipe() {
       const tbody = $("recipeBody");
       tbody.innerHTML = "";
-      let totalHpp = 0;
+      let ingHpp = 0;
       recipeItems.forEach((item, idx) => {
         const cost = Number(item.unitCost || 0) * Number(item.qty || 0);
-        totalHpp += cost;
+        ingHpp += cost;
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${item.name}</td><td>${item.qty} ${item.unit}</td><td>${fmtRp(cost)}</td><td><button class="danger" data-i="${idx}">Hapus</button></td>`;
+        tr.innerHTML = `<td>${escOwnerHtml(item.name)}</td><td>${item.qty} ${escOwnerHtml(item.unit)}</td><td>${fmtRp(cost)}</td><td><button class="danger" data-i="${idx}">Hapus</button></td>`;
         tbody.appendChild(tr);
       });
       tbody.querySelectorAll("button[data-i]").forEach((b) => {
@@ -324,8 +380,15 @@
           renderRecipe();
         });
       });
+      const overhead = Math.max(0, Number($("hppOverhead")?.value || 0));
+      const totalHpp = ingHpp + overhead;
+      const price = Number($("prodPriceFromHpp")?.value || 0);
+      const { diff, pct } = calcMarginInfo(price, totalHpp);
+      if ($("calcIngredientHppVal")) $("calcIngredientHppVal").textContent = fmtRp(ingHpp);
       $("calcHppVal").textContent = fmtRp(totalHpp);
-      return totalHpp;
+      if ($("calcMarginRpVal")) $("calcMarginRpVal").textContent = fmtRp(diff);
+      if ($("calcMarginPctVal")) $("calcMarginPctVal").textContent = `${pct.toFixed(1)}%`;
+      return { ingHpp, overhead, totalHpp };
     }
 
     function initListeners() {
@@ -351,23 +414,51 @@
       });
 
       onSnapshot(collection(db, "menu"), (snap) => {
-        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        menuProducts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         const body = $("prodBody");
         body.innerHTML = "";
-        for (const m of items) {
+        for (const m of menuProducts) {
+          const hppVal = Number(m.hpp ?? (Number(m.ingredientHpp || 0) + Number(m.overhead || 0)));
+          const { diff, pct } = calcMarginInfo(m.price || 0, hppVal);
+          const photoHtml = m.photoUrl
+            ? `<img src="${escOwnerHtml(m.photoUrl)}" alt="${escOwnerHtml(m.name)}" style="width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);" />`
+            : '<span class="muted">-</span>';
           const tr = document.createElement("tr");
           tr.innerHTML = `
-            <td>${m.name}</td>
-            <td>${m.category || "-"}</td>
+            <td>${photoHtml}</td>
+            <td><strong>${escOwnerHtml(m.name)}</strong>${Number(m.overhead || 0) > 0 ? `<div class="muted">Overhead: ${fmtRp(m.overhead)}</div>` : ""}</td>
+            <td>${escOwnerHtml(m.category || "-")}</td>
             <td>${fmtRp(m.price || 0)}</td>
-            <td>${fmtRp(m.hpp || 0)}</td>
+            <td>${fmtRp(hppVal)}</td>
+            <td><strong>${fmtRp(diff)}</strong> <span class="muted">(${pct.toFixed(1)}%)</span></td>
             <td>${m.active === false ? "Nonaktif" : "Aktif"}</td>
             <td>
-              <button class="warn" data-toggle="${m.id}" data-active="${m.active !== false}">${m.active !== false ? "Off" : "On"}</button>
-              <button class="danger" data-del-prod="${m.id}">Hapus</button>
+              <div class="row" style="margin:0; gap:6px;">
+                <button class="ghost" data-edit-prod="${m.id}">Edit</button>
+                <button class="warn" data-toggle="${m.id}" data-active="${m.active !== false}">${m.active !== false ? "Off" : "On"}</button>
+                <button class="danger" data-del-prod="${m.id}">Hapus</button>
+              </div>
             </td>`;
           body.appendChild(tr);
         }
+        body.querySelectorAll("[data-edit-prod]").forEach((b) => {
+          b.addEventListener("click", () => {
+            const item = menuProducts.find((x) => x.id === b.dataset.editProd);
+            if (!item) return;
+            editingProdId = item.id;
+            $("prodFormTitle").textContent = `Edit Produk — ${item.name}`;
+            $("prodName").value = item.name || "";
+            $("prodCat").value = item.category || "";
+            $("prodPrice").value = item.price ?? 0;
+            $("prodOverhead").value = item.overhead ?? 0;
+            const ingHpp = item.ingredientHpp ?? Math.max(0, Number(item.hpp || 0) - Number(item.overhead || 0));
+            $("prodHpp").value = ingHpp;
+            $("prodPhoto").value = item.photoUrl || "";
+            $("saveProdBtn").textContent = "Update Produk";
+            $("cancelEditProdBtn").style.display = "inline-block";
+            $("prodName").focus();
+          });
+        });
         body.querySelectorAll("[data-toggle]").forEach((b) => {
           b.addEventListener("click", () => updateDoc(doc(db, "menu", b.dataset.toggle), { active: b.dataset.active !== "true" }));
         });
@@ -517,30 +608,70 @@
       renderRecipe();
     });
 
+    $("hppOverhead")?.addEventListener("input", renderRecipe);
+    $("prodPriceFromHpp")?.addEventListener("input", renderRecipe);
+
     $("saveProductFromHppBtn").addEventListener("click", async () => {
       const name = $("prodNameFromHpp").value.trim();
       const category = $("prodCatFromHpp").value.trim() || "Umum";
       const price = Number($("prodPriceFromHpp").value || 0);
-      const hpp = renderRecipe();
+      const { ingHpp, overhead, totalHpp } = renderRecipe();
+      const file = $("prodPhotoFileFromHpp")?.files?.[0];
+      const photoUrl = file ? await fileToCompressedDataUrl(file) : ($("prodPhotoFromHpp")?.value || "").trim();
       if (!name || price <= 0) return;
       await addDoc(collection(db, "menu"), {
-        name, category, price, hpp, active: true, recipe: recipeItems, createdAt: serverTimestamp()
+        name,
+        category,
+        price,
+        ingredientHpp: ingHpp,
+        overhead,
+        hpp: totalHpp,
+        photoUrl,
+        active: true,
+        recipe: recipeItems,
+        createdAt: serverTimestamp()
       });
       $("prodNameFromHpp").value = $("prodCatFromHpp").value = $("prodPriceFromHpp").value = "";
+      if ($("prodPhotoFromHpp")) $("prodPhotoFromHpp").value = "";
+      if ($("prodPhotoFileFromHpp")) $("prodPhotoFileFromHpp").value = "";
+      if ($("hppOverhead")) $("hppOverhead").value = "";
       recipeItems = [];
       renderRecipe();
       alert("Produk tersimpan ke menu.");
     });
 
-    // Products direct
+    function resetProdForm() {
+      editingProdId = null;
+      $("prodFormTitle").textContent = "Produk";
+      $("prodName").value = $("prodCat").value = $("prodPrice").value = $("prodHpp").value = "";
+      if ($("prodOverhead")) $("prodOverhead").value = "";
+      if ($("prodPhoto")) $("prodPhoto").value = "";
+      if ($("prodPhotoFile")) $("prodPhotoFile").value = "";
+      $("saveProdBtn").textContent = "Simpan";
+      $("cancelEditProdBtn").style.display = "none";
+    }
+    $("cancelEditProdBtn")?.addEventListener("click", resetProdForm);
+
+    // Products direct & edit
     $("saveProdBtn").addEventListener("click", async () => {
       const name = $("prodName").value.trim();
       const category = $("prodCat").value.trim() || "Umum";
       const price = Number($("prodPrice").value || 0);
-      const hpp = Number($("prodHpp").value || 0);
+      const ingHpp = Number($("prodHpp").value || 0);
+      const overhead = Number($("prodOverhead")?.value || 0);
+      const hpp = ingHpp + overhead;
+      const file = $("prodPhotoFile")?.files?.[0];
+      const photoUrl = file ? await fileToCompressedDataUrl(file) : ($("prodPhoto")?.value || "").trim();
       if (!name) return;
-      await addDoc(collection(db, "menu"), { name, category, price, hpp, active: true, createdAt: serverTimestamp() });
-      $("prodName").value = $("prodCat").value = $("prodPrice").value = $("prodHpp").value = "";
+      const payload = { name, category, price, ingredientHpp: ingHpp, overhead, hpp, photoUrl };
+      if (editingProdId) {
+        await updateDoc(doc(db, "menu", editingProdId), { ...payload, updatedAt: serverTimestamp() });
+        if ($("prodMsg")) $("prodMsg").textContent = `Produk "${name}" diperbarui.`;
+      } else {
+        await addDoc(collection(db, "menu"), { ...payload, active: true, createdAt: serverTimestamp() });
+        if ($("prodMsg")) $("prodMsg").textContent = `Produk "${name}" ditambahkan.`;
+      }
+      resetProdForm();
     });
 
     // QR per Meja
