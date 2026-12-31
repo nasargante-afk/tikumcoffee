@@ -141,6 +141,7 @@
       if (!raw) return "";
       let digits = String(raw).replace(/\D/g, "");
       if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+      if (!digits.startsWith("62") && digits.length >= 8) digits = "62" + digits;
       return digits;
     }
 
@@ -442,22 +443,54 @@
       try {
         const total = cart.reduce((s, c) => s + Number(c.price || 0) * Number(c.qty || 1), 0);
         const hppTotal = cart.reduce((s, c) => s + Number(c.hpp || 0) * Number(c.qty || 1), 0);
+        const rawName = document.getElementById("cust-name").value.trim();
         const phoneInput = normalizePhone(document.getElementById("cust-phone").value);
         const customerPhone = sessionMode === "member" && activeMember
           ? normalizePhone(activeMember.phone || activeMember.id || phoneInput)
           : phoneInput;
-        const customerId = sessionMode === "member" && customerPhone ? customerPhone : null;
+        const hasPhone = customerPhone.length >= 9;
+        let isMemberOrder = sessionMode === "member" && hasPhone;
 
+        if (!isMemberOrder && hasPhone) {
+          const existing = await lookupMemberByPhone(customerPhone);
+          if (existing) {
+            isMemberOrder = true;
+          } else {
+            const memberDoc = {
+              memberId: customerPhone,
+              name: rawName || customerPhone,
+              phone: customerPhone,
+              phoneIntl: customerPhone,
+              active: true,
+              points: 0,
+              stamps: 0,
+              targetStamps: 10,
+              totalOrders: 0,
+              rewardAvailable: false,
+              waConsent: true,
+              source: "order_qr_phone",
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            };
+            try {
+              await setDoc(doc(db, "customers", customerPhone), memberDoc, { merge: true });
+              saveMemberCache(customerPhone, memberDoc);
+              isMemberOrder = true;
+            } catch (_) {}
+          }
+        }
+
+        const customerId = hasPhone ? customerPhone : null;
         const orderType = document.getElementById("order-type")?.value || "Dine In";
         await addDoc(collection(db, "orders"), {
           table: `${tableCode} (${orderType})`,
           tableCode,
           orderType,
-          customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
-          customerPhone,
+          customerName: rawName || (activeMember && activeMember.name) || (hasPhone ? customerPhone : "Pelanggan"),
+          customerPhone: hasPhone ? customerPhone : "",
           customerId,
           loyaltyStamped: false,
-          isMember: sessionMode === "member",
+          isMember: isMemberOrder,
           source: "order_qr",
           note: document.getElementById("cust-note").value.trim(),
           items: cart.map(({ id, name, price, hpp, qty }) => ({ id, name, price, hpp, qty })),
