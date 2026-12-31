@@ -171,10 +171,10 @@
 
             <div class="row" style="margin-top:10px;">
               <input id="posTable" placeholder="Meja / Takeaway (cth: 01, Bar)" />
-              <input id="posCustomer" placeholder="Nama pelanggan (opsional)" />
+              <input id="posCustomer" autocomplete="off" placeholder="Nama pelanggan (opsional)" />
             </div>
             <div class="row">
-              <input id="posLoyaltyInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" />
+              <input id="posLoyaltyInput" autocomplete="off" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" />
               <select id="posLoyaltySelect" style="display:none;">
                 <option value="">-- Tanpa Loyalty Card --</option>
               </select>
@@ -375,11 +375,12 @@
           <div class="row" style="justify-content:space-between;">
             <h2 style="margin:0;">Daftar Pesanan</h2>
             <div class="row" style="margin:0;">
-              <select id="orderFilterStatus" style="max-width:200px;">
-                <option value="all">Semua Status</option>
+              <select id="orderFilterStatus" style="max-width:220px;">
+                <option value="active">Aktif (Antrean &amp; Piutang)</option>
                 <option value="pending">Antrean (Pending)</option>
                 <option value="debt">Piutang</option>
                 <option value="paid">Lunas</option>
+                <option value="all">Semua Status</option>
               </select>
               <button id="ordersResetBtn" type="button" class="danger">Reset Pesanan</button>
             </div>
@@ -522,8 +523,8 @@
         <div class="flow-step">Metode Pemesanan</div>
         <div class="row" style="margin-bottom:8px;">
           <input id="modalBuyFromInput" placeholder="Meja / Sumber (cth: Meja 02, Takeaway)" style="max-width:220px;" />
-          <input id="modalCustomerInput" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
-          <input id="modalMemberInput" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" style="max-width:240px;" />
+          <input id="modalCustomerInput" autocomplete="off" placeholder="Nama pelanggan (opsional)" style="max-width:190px;" />
+          <input id="modalMemberInput" autocomplete="off" list="loyaltyMemberList" placeholder="No. WA Member (opsional)" style="max-width:240px;" />
             <datalist id="loyaltyMemberList"></datalist>
         </div>
         <div class="method-grid">
@@ -998,9 +999,9 @@ ${statusLine}`;
       const { subtotal, discount, total, discType, discVal } = calcTotals();
       const hppTotal = posCart.reduce((s, x) => s + Number(x.hpp || 0) * Number(x.qty || 1), 0);
       const rawMember = ($("modalMemberInput")?.value || "").trim();
-      const matchedCust = resolveCustomerByWaOrId(rawMember) || customers.find((c) => c.id === ($("posLoyaltySelect")?.value || "").trim()) || null;
+      const matchedCust = rawMember ? resolveCustomerByWaOrId(rawMember) : null;
       const customerId = matchedCust ? matchedCust.id : null;
-      const selectedCust = customers.find((c) => c.id === customerId);
+      const selectedCust = matchedCust;
       const tableLabel = (sourceLabel || $("posTable").value || "Takeaway").trim();
 
       if (method === "merge_order") {
@@ -1030,7 +1031,7 @@ ${statusLine}`;
       const status = method === "debt" ? "debt" : (method === "direct_pay" ? "paid" : "pending");
       const payload = {
         table: tableLabel,
-        customerName: $("posCustomer").value.trim() || selectedCust?.name || "-",
+        customerName: ($("modalCustomerInput")?.value || $("posCustomer")?.value || "").trim() || selectedCust?.name || "-",
         customerId,
         loyaltyStamped: false,
         note: $("posNote").value.trim(),
@@ -1053,6 +1054,11 @@ ${statusLine}`;
         if (customerId) await awardLoyaltyStamp(ref.id, customerId, "kasir");
       }
       posCart = [];
+      if ($("posCustomer")) $("posCustomer").value = "";
+      if ($("posLoyaltyInput")) $("posLoyaltyInput").value = "";
+      if ($("posLoyaltySelect")) $("posLoyaltySelect").value = "";
+      if ($("modalCustomerInput")) $("modalCustomerInput").value = "";
+      if ($("modalMemberInput")) $("modalMemberInput").value = "";
       renderPosCart();
       renderModalCart();
       syncFlowVisibility("pos");
@@ -1317,11 +1323,13 @@ ${statusLine}`;
           </div>
         </div>`).join("") : "Tidak ada piutang aktif.";
 
-      const payOrder = async (id, deduct) => {
+      const payOrder = (id, deduct) => {
         const ord = orders.find((x) => x.id === id);
-        await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
-        if (deduct && ord) await deductRecipeStock(ord.items);
-        if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        openSettleMethodModal(ord, async (method) => {
+          await updateDoc(doc(db, "orders", id), { status: "paid", paymentMethod: method, settledAt: serverTimestamp(), settledDate: todayStr() });
+          if (deduct && ord) await deductRecipeStock(ord.items);
+          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+        });
       };
       document.querySelectorAll("[data-pay]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.pay, true)));
       document.querySelectorAll("[data-settle]").forEach((b) => b.addEventListener("click", () => payOrder(b.dataset.settle, false)));
@@ -1743,9 +1751,13 @@ Pengeluaran: ${fmtRp(exp)}`;
     }
 
     function renderAllOrders() {
-      const filter = $("orderFilterStatus")?.value || "all";
+      const filter = $("orderFilterStatus")?.value || "active";
       const sorted = [...orders].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-      const rows = sorted.filter((o) => filter === "all" || o.status === filter);
+      const rows = sorted.filter((o) => {
+        if (filter === "active") return o.status !== "paid";
+        if (filter === "all") return true;
+        return o.status === filter;
+      });
       const body = $("allOrdersBody");
       if (!body) return;
       body.innerHTML = rows.map((o) => {
@@ -1772,12 +1784,14 @@ Pengeluaran: ${fmtRp(exp)}`;
       }).join("") || '<tr><td colspan="7" class="muted">Belum ada pesanan.</td></tr>';
 
       body.querySelectorAll("[data-all-pay]").forEach((b) => {
-        b.addEventListener("click", async () => {
+        b.addEventListener("click", () => {
           const id = b.dataset.allPay;
           const ord = orders.find((x) => x.id === id);
-          await updateDoc(doc(db, "orders", id), { status: "paid", settledAt: serverTimestamp() });
-          if (ord && ord.status === "pending") await deductRecipeStock(ord.items);
-          if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+          openSettleMethodModal(ord, async (method) => {
+            await updateDoc(doc(db, "orders", id), { status: "paid", paymentMethod: method, settledAt: serverTimestamp(), settledDate: todayStr() });
+            if (ord && ord.status === "pending") await deductRecipeStock(ord.items);
+            if (ord?.customerId) await awardLoyaltyStamp(id, ord.customerId, "kasir");
+          });
         });
       });
 
@@ -1942,11 +1956,55 @@ Pengeluaran: ${fmtRp(exp)}`;
       }
     });
 
-    async function settleOrderToPaid(id, deductStock = false) {
+
+    let pendingSettleCallback = null;
+    function openSettleMethodModal(ord, onSelect) {
+      const modal = $("settleMethodModal");
+      if (!modal) {
+        onSelect("Cash");
+        return;
+      }
+      pendingSettleCallback = onSelect;
+      const info = $("settleMethodInfo");
+      if (info) {
+        info.textContent = `${ord?.customerName || "Pelanggan"} — ${fmtRp(ord?.total || 0)}`;
+      }
+      modal.style.display = "flex";
+    }
+    function closeSettleMethodModal() {
+      const modal = $("settleMethodModal");
+      if (modal) modal.style.display = "none";
+      pendingSettleCallback = null;
+    }
+    if ($("settleBtnCash")) {
+      $("settleBtnCash").addEventListener("click", async () => {
+        const cb = pendingSettleCallback;
+        closeSettleMethodModal();
+        if (cb) await cb("Cash");
+      });
+    }
+    if ($("settleBtnNonCash")) {
+      $("settleBtnNonCash").addEventListener("click", async () => {
+        const cb = pendingSettleCallback;
+        closeSettleMethodModal();
+        if (cb) await cb("Non-Tunai");
+      });
+    }
+    if ($("settleBtnCancel")) {
+      $("settleBtnCancel").addEventListener("click", closeSettleMethodModal);
+    }
+    if ($("settleMethodModal")) {
+      $("settleMethodModal").addEventListener("click", (e) => {
+        if (e.target === $("settleMethodModal")) closeSettleMethodModal();
+      });
+    }
+
+    async function settleOrderToPaid(id, deductStock = false, paymentMethod = "Cash") {
       const ord = orders.find((x) => x.id === id);
       const settledDate = todayStr();
       await updateDoc(doc(db, "orders", id), {
         status: "paid",
+        paymentMethod,
         settledAt: serverTimestamp(),
         settledDate
       });
@@ -2063,5 +2121,18 @@ Pengeluaran: ${fmtRp(exp)}`;
       });
     }
   </script>
+
+  <div id="settleMethodModal" class="modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:12px; padding:20px; width:100%; max-width:340px; box-shadow:0 10px 30px rgba(0,0,0,0.2); text-align:center;">
+      <h3 style="margin:0 0 6px; font-size:18px;">Pilih Metode Pelunasan</h3>
+      <div id="settleMethodInfo" class="muted" style="margin-bottom:16px; font-size:14px;">-</div>
+      <div style="display:flex; gap:10px; justify-content:center; margin-bottom:12px;">
+        <button type="button" id="settleBtnCash" class="primary" style="flex:1; padding:12px; font-weight:600;">Tunai</button>
+        <button type="button" id="settleBtnNonCash" class="warn" style="flex:1; padding:12px; font-weight:600; background:#2563eb; color:#fff; border-color:#2563eb;">Non Tunai</button>
+      </div>
+      <button type="button" id="settleBtnCancel" style="width:100%; padding:10px;">Batal</button>
+    </div>
+  </div>
+
 </body>
 </html>
