@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kasir Operasional — Titik Kumpul Coffee</title>
   <link rel="icon" href="icon-192.png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --warn:#b87a14; --danger:#a6332c; --soft:#fcfbf8; }
     * { box-sizing: border-box; }
@@ -227,8 +228,9 @@
         </div>
         <div class="card">
           <h3>Riwayat Absen Terbaru</h3>
+          <div id="attDelMsg" class="muted" style="margin-bottom:6px;"></div>
           <table>
-            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Catatan</th></tr></thead>
+            <thead><tr><th>Waktu</th><th>Nama</th><th>Shift</th><th>Catatan</th><th>Aksi</th></tr></thead>
             <tbody id="attBody"></tbody>
           </table>
         </div>
@@ -325,7 +327,8 @@
             <label class="muted" style="display:flex; align-items:center; gap:5px;">
               <input id="custConsent" type="checkbox" checked style="min-width:auto; flex:0;" /> Izin WA
             </label>
-            <button id="custAddBtn" class="primary">Daftar Pelanggan</button>
+            <button id="custAddBtn" class="primary">Daftar Member</button>
+            <button id="openMemberQrBtn" type="button" class="ghost">QR Daftar Member</button>
           </div>
           <div id="custMsg" class="muted"></div>
         </div>
@@ -538,10 +541,25 @@
     </div>
   </div>
 
+  <div id="memberQrModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-box" style="max-width:440px; text-align:center;">
+      <div class="row" style="justify-content:space-between;">
+        <h3 style="margin:0;">QR Daftar Member (WA = ID)</h3>
+        <button type="button" id="closeMemberQrBtn" class="ghost">Tutup</button>
+      </div>
+      <p class="muted">Scan QR untuk daftar member dengan format <strong>Nama</strong> &amp; <strong>Kontak WA</strong> (WA menjadi ID Member).</p>
+      <div id="memberQrCanvas" style="display:flex; justify-content:center; margin:12px 0;"></div>
+      <div id="memberQrUrl" class="muted" style="word-break:break-all; font-size:12px;"></div>
+      <div class="row" style="justify-content:center; margin-top:12px;">
+        <button type="button" id="printMemberQrBtn" class="primary">Cetak QR</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
     import {
-      collection, doc, getDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment, runTransaction
+      collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp, increment, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const $ = (id) => document.getElementById(id);
@@ -610,7 +628,19 @@ ${statusLine}`;
         document.body.classList.add("nav-only");
         document.querySelectorAll(".nav button[data-tab]").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
-        startListeners();
+        $("openMemberQrBtn")?.addEventListener("click", () => {
+      const url = new URL("./order.html", window.location.href).href.split("?")[0] + "?daftar_member=1";
+      const box = $("memberQrCanvas");
+      if (box) {
+        box.innerHTML = "";
+        new QRCode(box, { text: url, width: 200, height: 200 });
+      }
+      if ($("memberQrUrl")) $("memberQrUrl").textContent = url;
+      $("memberQrModal")?.classList.add("open");
+    });
+    $("closeMemberQrBtn")?.addEventListener("click", () => $("memberQrModal")?.classList.remove("open"));
+    $("printMemberQrBtn")?.addEventListener("click", () => window.print());
+    startListeners();
       } else {
         $("pinMsg").textContent = "PIN Kasir salah.";
       }
@@ -1186,9 +1216,14 @@ ${statusLine}`;
 
     async function deductRecipeStock(items) {
       for (const it of items || []) {
-        if (!Array.isArray(it.recipe) || !it.recipe.length) continue;
+        let recipe = Array.isArray(it.recipe) && it.recipe.length ? it.recipe : null;
+        if (!recipe && it.id) {
+          const m = menuItems.find((x) => x.id === it.id);
+          if (m && Array.isArray(m.recipe) && m.recipe.length) recipe = m.recipe;
+        }
+        if (!recipe) continue;
         const qtyOrder = Number(it.qty || 1);
-        for (const r of it.recipe) {
+        for (const r of recipe) {
           if (!r.id || !r.qty) continue;
           const used = Number(r.qty) * qtyOrder;
           try { await updateDoc(doc(db, "ingredients", r.id), { stock: increment(-used) }); } catch (_) {}
@@ -1286,7 +1321,20 @@ ${statusLine}`;
           <td>${a.staffName || "-"}</td>
           <td><span class="badge">${a.shift || "Shift Pagi"}</span></td>
           <td>${a.note || "-"}</td>
-        </tr>`).join("") || '<tr><td colspan="4" class="muted">Belum ada absen.</td></tr>';
+          <td><button class="danger" data-del-att="${a.id}">Hapus</button></td>
+        </tr>`).join("") || '<tr><td colspan="5" class="muted">Belum ada absen.</td></tr>';
+      $("attBody").querySelectorAll("[data-del-att]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!confirm("Hapus catatan absen ini?")) return;
+          try {
+            await deleteDoc(doc(db, "attendance", b.dataset.delAtt));
+            if ($("attDelMsg")) $("attDelMsg").textContent = "Catatan absen berhasil dihapus.";
+          } catch (err) {
+            console.error("Delete attendance error:", err);
+            if ($("attDelMsg")) $("attDelMsg").textContent = "Gagal menghapus absen (cek Firestore Rules /doc attendance).";
+          }
+        });
+      });
     }
 
     function renderExpenses() {
@@ -1528,14 +1576,15 @@ Pengeluaran: ${fmtRp(exp)}`;
         $("custMsg").textContent = "Isi nama dan nomor WA yang valid.";
         return;
       }
-      await addDoc(collection(db, "customers"), {
-        name, phoneIntl,
+      const memberId = phoneIntl;
+      await setDoc(doc(db, "customers", memberId), {
+        memberId, name, phoneIntl,
         stamps: 0, targetStamps: TARGET_STAMPS, totalOrders: 0,
         rewardAvailable: false, waConsent: $("custConsent").checked,
         createdAt: serverTimestamp()
-      });
+      }, { merge: true });
       $("custName").value = $("custPhone").value = "";
-      $("custMsg").textContent = "Pelanggan terdaftar.";
+      $("custMsg").textContent = `Member terdaftar (ID: ${memberId}).`;
     });
 
     $("custSearch").addEventListener("input", renderLoyalty);

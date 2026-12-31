@@ -5,43 +5,95 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Titik Kumpul Coffee — Pesan Mandiri</title>
   <style>
-    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; }
+    :root { --bg:#f5f2eb; --card:#fff; --ink:#1d2420; --muted:#637069; --line:#e1ddd3; --accent:#1f5c46; --accent-soft:#e6f2ed; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); }
-    header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+    header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
     .brand { font-weight:700; font-size:16px; }
-    .badge { background:#e6f2ed; color:var(--accent); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .header-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .badge { background:var(--accent-soft); color:var(--accent); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .badge-guest { background:#efede6; color:#4f5953; }
     main { max-width:1040px; margin:18px auto; padding:0 16px 40px; display:grid; grid-template-columns:2fr 1fr; gap:16px; }
     @media (max-width:840px) { main { grid-template-columns:1fr; } }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+    .gate-wrap { max-width:460px; margin:36px auto; padding:0 16px; }
     .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(175px,1fr)); gap:10px; }
     .item { border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
     .name { font-weight:600; font-size:14px; }
     .meta { color:var(--muted); font-size:12px; }
-    input, select, button { width:100%; padding:9px 10px; border-radius:8px; font-size:14px; }
+    input, select, button { width:100%; padding:10px 12px; border-radius:8px; font-size:14px; }
     input, select { border:1px solid var(--line); background:#fff; margin-bottom:8px; }
+    label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
     button { border:0; font-weight:600; cursor:pointer; }
     .btn-primary { background:var(--accent); color:#fff; }
-    .btn-ghost { background:var(--bg); border:1px solid var(--line); width:auto; padding:4px 9px; }
+    .btn-secondary { background:#e9e6de; color:var(--ink); }
+    .btn-ghost { background:var(--bg); border:1px solid var(--line); width:auto; padding:4px 9px; font-size:12px; }
     .row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
     .muted { color:var(--muted); font-size:12px; }
+    .stack { display:grid; gap:10px; margin-top:12px; }
+    .hidden { display:none !important; }
+    .member-bar { background:var(--accent-soft); border:1px solid #c7e2d7; color:var(--ink); padding:10px 12px; border-radius:10px; font-size:13px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">Titik Kumpul Coffee</div>
-    <div class="badge" id="table-badge">Meja: Umum</div>
+    <div class="header-right">
+      <div class="badge" id="table-badge">Meja: Umum</div>
+      <div class="badge badge-guest hidden" id="member-badge">Tamu</div>
+      <button class="btn-ghost hidden" id="btn-switch-number" type="button">Ganti Nomor</button>
+    </div>
   </header>
 
-  <main>
+  <div class="gate-wrap" id="portal-gate">
+    <section class="card" id="gate-loading">
+      <p class="muted" style="margin:0;">Memeriksa status member...</p>
+    </section>
+
+    <section class="card hidden" id="gate-choice">
+      <h2 style="margin:0 0 6px;">Selamat Datang</h2>
+      <p class="muted" id="gate-phone-info" style="margin:0 0 12px;">
+        Nomor belum terdaftar sebagai member. Silakan pilih cara melanjutkan:
+      </p>
+      <div class="stack">
+        <button class="btn-primary" id="btn-open-register" type="button">Daftar Member</button>
+        <button class="btn-secondary" id="btn-continue-guest" type="button">Buat Pesanan</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="gate-register">
+      <h2 style="margin:0 0 6px;">Daftar Member</h2>
+      <p class="muted" style="margin:0 0 12px;">Isi data singkat lalu langsung lanjut ke halaman pesanan.</p>
+      <form id="register-form">
+        <label for="reg-name">Nama Panggilan</label>
+        <input id="reg-name" required placeholder="Contoh: Andi" />
+
+        <label for="reg-phone">Nomor WhatsApp</label>
+        <input id="reg-phone" type="tel" required placeholder="0812... atau 62812..." />
+
+        <div class="stack">
+          <button class="btn-primary" id="btn-submit-register" type="submit">Daftar &amp; Lanjut Pesan</button>
+          <button class="btn-secondary" id="btn-back-choice" type="button">Kembali</button>
+        </div>
+      </form>
+      <p class="muted" id="reg-msg"></p>
+    </section>
+  </div>
+
+  <main id="order-main" class="hidden">
     <section class="card">
       <h2 style="margin:0 0 12px;">Menu</h2>
       <div id="menu-list" class="menu-grid"></div>
     </section>
 
     <aside class="card">
+      <div class="member-bar hidden" id="member-banner">
+        <span id="member-banner-text"></span>
+      </div>
+
       <h3 style="margin:0 0 10px;">Keranjang Anda</h3>
       <input id="cust-name" placeholder="Nama panggilan (opsional)" />
+      <input id="cust-phone" placeholder="No. WA (opsional)" />
       <select id="cust-temp">
         <option value="Es">Es (Normal)</option>
         <option value="Less Ice">Less Ice</option>
@@ -58,19 +110,227 @@
 
   <script type="module">
     import { db, fmtRp } from "./js/firebase-config.js";
-    import { collection, onSnapshot, addDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      collection,
+      onSnapshot,
+      addDoc,
+      setDoc,
+      doc,
+      getDoc,
+      serverTimestamp,
+      query,
+      where
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const STORAGE_MEMBER_PHONE = "tikum_member_phone";
+    const STORAGE_MEMBER_CACHE = "tikum_member_cache";
+
+    function normalizePhone(raw) {
+      if (!raw) return "";
+      let digits = String(raw).replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+      return digits;
+    }
 
     const params = new URLSearchParams(location.search);
-    const tableCode = (params.get("meja") || "Umum").trim();
+    const tableCode = (params.get("meja") || params.get("table") || "Umum").trim();
+    const urlPhone = normalizePhone(params.get("phone") || "");
+    const forceRegister = params.get("daftar_member") === "1";
+
     document.getElementById("table-badge").textContent = "Meja: " + tableCode;
 
     let menu = [];
     let cart = [];
+    let menuStarted = false;
+    let activeMember = null;
+    let sessionMode = "guest";
 
-    onSnapshot(query(collection(db, "menu"), where("active", "==", true)), (snap) => {
-      menu = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      renderMenu();
+    const gateWrap = document.getElementById("portal-gate");
+    const gateLoading = document.getElementById("gate-loading");
+    const gateChoice = document.getElementById("gate-choice");
+    const gateRegister = document.getElementById("gate-register");
+    const orderMain = document.getElementById("order-main");
+    const memberBadge = document.getElementById("member-badge");
+    const switchBtn = document.getElementById("btn-switch-number");
+    const memberBanner = document.getElementById("member-banner");
+    const memberBannerText = document.getElementById("member-banner-text");
+
+    function startMenuListener() {
+      if (menuStarted) return;
+      menuStarted = true;
+      onSnapshot(query(collection(db, "menu"), where("active", "==", true)), (snap) => {
+        menu = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderMenu();
+      });
+    }
+
+    function showOrderView(mode, member = null) {
+      sessionMode = mode;
+      activeMember = member;
+
+      gateWrap.classList.add("hidden");
+      orderMain.classList.remove("hidden");
+      memberBadge.classList.remove("hidden");
+      switchBtn.classList.remove("hidden");
+
+      const custNameEl = document.getElementById("cust-name");
+      const custPhoneEl = document.getElementById("cust-phone");
+
+      if (mode === "member" && member) {
+        const phone = normalizePhone(member.phone || member.id || "");
+        memberBadge.textContent = "Member";
+        memberBadge.classList.remove("badge-guest");
+        memberBanner.classList.remove("hidden");
+        memberBannerText.textContent = `Member: ${member.name || "Pelanggan"} (${phone}) • Poin: ${member.points ?? member.stamps ?? 0}`;
+        if (!custNameEl.value && member.name) custNameEl.value = member.name;
+        if (phone) custPhoneEl.value = phone;
+      } else {
+        memberBadge.textContent = "Tamu";
+        memberBadge.classList.add("badge-guest");
+        memberBanner.classList.add("hidden");
+      }
+
+      startMenuListener();
+      renderCart();
+    }
+
+    function showGateChoice(phoneCandidate = "") {
+      orderMain.classList.add("hidden");
+      gateWrap.classList.remove("hidden");
+      gateLoading.classList.add("hidden");
+      gateRegister.classList.add("hidden");
+      gateChoice.classList.remove("hidden");
+
+      const info = document.getElementById("gate-phone-info");
+      info.textContent = phoneCandidate
+        ? `Nomor ${phoneCandidate} belum terdaftar sebagai member. Pilih cara melanjutkan:`
+        : "Pilih cara melanjutkan pesanan Anda:";
+
+      document.getElementById("reg-phone").value = phoneCandidate;
+    }
+
+    function saveMemberCache(phone, memberObj) {
+      try {
+        const cache = JSON.parse(localStorage.getItem(STORAGE_MEMBER_CACHE) || "{}");
+        cache[phone] = memberObj;
+        localStorage.setItem(STORAGE_MEMBER_CACHE, JSON.stringify(cache));
+      } catch (_) {}
+    }
+
+    async function lookupMemberByPhone(phone) {
+      if (!phone) return null;
+      try {
+        const cache = JSON.parse(localStorage.getItem(STORAGE_MEMBER_CACHE) || "{}");
+        if (cache[phone]) return cache[phone];
+      } catch (_) {}
+
+      try {
+        const snap = await getDoc(doc(db, "loyalty_members", phone));
+        if (snap.exists()) {
+          const data = { id: snap.id, phone, ...snap.data() };
+          if (data.active === false) return null;
+          saveMemberCache(phone, data);
+          return data;
+        }
+      } catch (_) {}
+
+      try {
+        const snap2 = await getDoc(doc(db, "members", phone));
+        if (snap2.exists()) {
+          const data = { id: snap2.id, phone, ...snap2.data() };
+          if (data.active === false) return null;
+          saveMemberCache(phone, data);
+          return data;
+        }
+      } catch (_) {}
+
+      return null;
+    }
+
+    document.getElementById("btn-open-register").addEventListener("click", () => {
+      gateChoice.classList.add("hidden");
+      gateRegister.classList.remove("hidden");
+      document.getElementById("reg-name").focus();
     });
+
+    document.getElementById("btn-back-choice").addEventListener("click", () => {
+      gateRegister.classList.add("hidden");
+      gateChoice.classList.remove("hidden");
+    });
+
+    document.getElementById("btn-continue-guest").addEventListener("click", () => {
+      showOrderView("guest", null);
+    });
+
+    switchBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_MEMBER_PHONE);
+      const nextUrl = new URL(location.href);
+      nextUrl.searchParams.delete("phone");
+      nextUrl.searchParams.delete("daftar_member");
+      history.replaceState(null, "", nextUrl.toString());
+      showGateChoice("");
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value.trim();
+      const phone = normalizePhone(document.getElementById("reg-phone").value);
+      const msg = document.getElementById("reg-msg");
+      if (!name || phone.length < 8) {
+        msg.textContent = "Masukkan nama dan nomor WA yang valid.";
+        return;
+      }
+
+      const memberData = {
+        name,
+        phone,
+        active: true,
+        points: 0,
+        stamps: 0,
+        source: "order_portal",
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        await setDoc(doc(db, "loyalty_members", phone), memberData, { merge: true });
+      } catch (_) {}
+
+      saveMemberCache(phone, memberData);
+      localStorage.setItem(STORAGE_MEMBER_PHONE, phone);
+
+      const nextUrl = new URL(location.href);
+      nextUrl.searchParams.set("phone", phone);
+      nextUrl.searchParams.delete("daftar_member");
+      history.replaceState(null, "", nextUrl.toString());
+
+      showOrderView("member", memberData);
+    });
+
+    async function initPortal() {
+      const savedPhone = normalizePhone(localStorage.getItem(STORAGE_MEMBER_PHONE) || "");
+      const candidatePhone = urlPhone || savedPhone;
+
+      if (forceRegister) {
+        showGateChoice(candidatePhone);
+        return;
+      }
+
+      if (candidatePhone) {
+        const member = await lookupMemberByPhone(candidatePhone);
+        if (member) {
+          localStorage.setItem(STORAGE_MEMBER_PHONE, candidatePhone);
+          if (!urlPhone) {
+            const nextUrl = new URL(location.href);
+            nextUrl.searchParams.set("phone", candidatePhone);
+            history.replaceState(null, "", nextUrl.toString());
+          }
+          showOrderView("member", member);
+          return;
+        }
+      }
+
+      showGateChoice(urlPhone);
+    }
 
     function renderMenu() {
       document.getElementById("menu-list").innerHTML = menu.map(m => `
@@ -126,15 +386,22 @@
       if (!cart.length) return alert("Pilih menu dulu.");
       const total = cart.reduce((s, c) => s + c.price * c.qty, 0);
       const hppTotal = cart.reduce((s, c) => s + (c.hpp || 0) * c.qty, 0);
+      const phoneInput = normalizePhone(document.getElementById("cust-phone").value);
+      const customerPhone = sessionMode === "member" && activeMember
+        ? normalizePhone(activeMember.phone || activeMember.id || phoneInput)
+        : phoneInput;
+
       await addDoc(collection(db, "orders"), {
         table: tableCode,
-        customerName: document.getElementById("cust-name").value.trim() || "Pelanggan",
+        customerName: document.getElementById("cust-name").value.trim() || (activeMember && activeMember.name) || "Pelanggan",
+        customerPhone,
+        isMember: sessionMode === "member",
         temp: document.getElementById("cust-temp").value,
         note: document.getElementById("cust-note").value.trim(),
         items: cart,
         total,
         hppTotal,
-        status: "pending", // pending | paid | debt | cancelled
+        status: "pending",
         createdAt: serverTimestamp()
       });
       cart = [];
@@ -143,6 +410,7 @@
       document.getElementById("status-msg").textContent = "Pesanan terkirim. Silakan tunggu di meja atau bayar di kasir.";
     };
 
+    initPortal();
     renderCart();
   </script>
 </body>
