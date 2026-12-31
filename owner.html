@@ -437,6 +437,7 @@
             <td>
               <div class="row" style="margin:0; gap:6px;">
                 <button class="ghost" data-edit-prod="${m.id}">Edit</button>
+                <button class="ghost" data-edit-hpp-prod="${m.id}">Edit HPP</button>
                 <button class="warn" data-toggle="${m.id}" data-active="${m.active !== false}">${m.active !== false ? "Off" : "On"}</button>
                 <button class="danger" data-del-prod="${m.id}">Hapus</button>
               </div>
@@ -459,6 +460,31 @@
             $("saveProdBtn").textContent = "Update Produk";
             $("cancelEditProdBtn").style.display = "inline-block";
             $("prodName").focus();
+          });
+        });
+        body.querySelectorAll("[data-edit-hpp-prod]").forEach((b) => {
+          b.addEventListener("click", async () => {
+            const item = menuProducts.find((x) => x.id === b.dataset.editHppProd);
+            if (!item) return;
+            const currentOverhead = Number(item.overhead || 0);
+            const currentIngHpp = Number(item.ingredientHpp ?? Math.max(0, Number(item.hpp || 0) - currentOverhead));
+            const raw = prompt(
+              `Edit HPP bahan untuk "${item.name}" (saat ini: ${currentIngHpp}, overhead: ${currentOverhead}):`,
+              String(currentIngHpp)
+            );
+            if (raw === null) return;
+            const nextIngHpp = Number(String(raw).replace(/[^\d.]/g, ""));
+            if (!Number.isFinite(nextIngHpp) || nextIngHpp < 0) {
+              alert("Nilai HPP tidak valid.");
+              return;
+            }
+            const nextTotalHpp = nextIngHpp + currentOverhead;
+            await updateDoc(doc(db, "menu", item.id), {
+              ingredientHpp: nextIngHpp,
+              hpp: nextTotalHpp,
+              updatedAt: serverTimestamp()
+            });
+            if ($("prodMsg")) $("prodMsg").textContent = `HPP produk "${item.name}" diperbarui menjadi ${fmtRp(nextTotalHpp)}.`;
           });
         });
         body.querySelectorAll("[data-toggle]").forEach((b) => {
@@ -662,8 +688,12 @@
       const ingHpp = Number($("prodHpp").value || 0);
       const overhead = Number($("prodOverhead")?.value || 0);
       const hpp = ingHpp + overhead;
+      const existingItem = editingProdId ? menuProducts.find((x) => x.id === editingProdId) : null;
       const file = $("prodPhotoFile")?.files?.[0];
-      const photoUrl = file ? await fileToCompressedDataUrl(file) : ($("prodPhoto")?.value || "").trim();
+      const typedPhoto = ($("prodPhoto")?.value || "").trim();
+      const photoUrl = file
+        ? await fileToCompressedDataUrl(file)
+        : (typedPhoto || (editingProdId ? (existingItem?.photoUrl || "") : ""));
       if (!name) return;
       const payload = { name, category, price, ingredientHpp: ingHpp, overhead, hpp, photoUrl };
       if (editingProdId) {
