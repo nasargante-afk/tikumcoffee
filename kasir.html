@@ -45,6 +45,12 @@
     .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef3f0; color:var(--accent); font-weight:600; }
     .badge.debt { background:#fdf3e2; color:var(--warn); }
     .badge.ready { background:#e3f5ec; color:#15693f; }
+    .loyalty-preview-card { background:linear-gradient(135deg,#184938 0%,#266d54 65%,#358769 100%); color:#fff; border-radius:12px; padding:12px 14px; margin-bottom:12px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+    .loyalty-preview-card.ready { background:linear-gradient(135deg,#8c5808 0%,#c28214 65%,#df9e25 100%); }
+    .loyalty-preview-slots { display:flex; flex-wrap:wrap; gap:5px; }
+    .loyalty-slot { width:26px; height:26px; border-radius:7px; border:1px dashed rgba(255,255,255,.5); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; }
+    .loyalty-slot.on { background:#fff; color:#184938; border-style:solid; }
+    .loyalty-preview-card.ready .loyalty-slot.on { color:#8c5808; }
     .cart-item { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); font-size:14px; }
     .menu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; margin-bottom:12px; }
     .menu-tile { border:1px solid var(--line); border-radius:10px; padding:11px; background:var(--soft); text-align:left; cursor:pointer; transition:border-color .12s, transform .12s; display:flex; flex-direction:column; justify-content:space-between; gap:6px; }
@@ -349,6 +355,14 @@
         </div>
 
         <div class="card">
+          <div id="loyaltyCardPreview" class="loyalty-preview-card">
+            <div>
+              <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.85;font-weight:700;">Pratinjau Kartu Pelanggan</div>
+              <div id="loyaltyPreviewTitle" style="font-size:16px;font-weight:700;margin-top:2px;">Pilih atau cari pelanggan</div>
+              <div id="loyaltyPreviewStatus" style="font-size:12.5px;opacity:.92;margin-top:2px;">Ketik nama/WA untuk melihat kartu stempel &amp; status klaim.</div>
+            </div>
+            <div id="loyaltyPreviewSlots" class="loyalty-preview-slots"></div>
+          </div>
           <div class="row" style="justify-content:space-between;">
             <h3 style="margin:0;">Pencarian &amp; Progres Stempel</h3>
             <input id="custSearch" placeholder="Cari nama atau nomor WA..." style="max-width:300px;" />
@@ -533,6 +547,11 @@
           <button type="button" class="method-btn" data-modal-method="merge_order">Gabung Pesanan</button>
           <button type="button" class="method-btn" data-modal-method="debt">Piutang</button>
         </div>
+        <div id="modalPayMethodRow" class="row" style="display:none; margin-bottom:8px;">
+          <span class="muted" style="font-weight:600;">Metode Bayar Langsung:</span>
+          <button type="button" class="method-btn active" data-modal-pay-method="Cash">Cash (Tunai)</button>
+          <button type="button" class="method-btn" data-modal-pay-method="Non-Tunai">Non-Tunai</button>
+        </div>
         <div id="modalMergePicker" style="display:none; margin-bottom:8px;">
           <select id="modalMergeTarget">
             <option value="">-- Pilih pesanan aktif untuk digabung --</option>
@@ -564,8 +583,9 @@
       <p class="muted">Scan QR untuk daftar member dengan format <strong>Nama</strong> &amp; <strong>Kontak WA</strong> (WA menjadi ID Member).</p>
       <div id="memberQrCanvas" style="display:flex; justify-content:center; margin:12px 0;"></div>
       <div id="memberQrUrl" class="muted" style="word-break:break-all; font-size:12px;"></div>
-      <div class="row" style="justify-content:center; margin-top:12px;">
-        <button type="button" id="printMemberQrBtn" class="primary">Cetak QR</button>
+      <div class="row" style="justify-content:center; margin-top:12px; gap:8px;">
+        <button type="button" id="downloadMemberQrBtn" class="primary">Unduh QR (PNG)</button>
+        <button type="button" id="printMemberQrBtn" class="ghost">Cetak QR</button>
       </div>
     </div>
   </div>
@@ -653,6 +673,28 @@ ${statusLine}`;
       $("memberQrModal")?.classList.add("open");
     });
     $("closeMemberQrBtn")?.addEventListener("click", () => $("memberQrModal")?.classList.remove("open"));
+    $("downloadMemberQrBtn")?.addEventListener("click", () => {
+      const box = $("memberQrCanvas");
+      if (!box) return;
+      const canvas = box.querySelector("canvas");
+      const img = box.querySelector("img");
+      let dataUrl = "";
+      if (canvas) {
+        dataUrl = canvas.toDataURL("image/png");
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+      if (!dataUrl) {
+        alert("QR belum siap diunduh.");
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = "qr-daftar-member-titik-kumpul.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
     $("printMemberQrBtn")?.addEventListener("click", () => window.print());
     startListeners();
       } else {
@@ -848,6 +890,7 @@ ${statusLine}`;
     let modalCat = "all";
     let posFlowMethod = "";
     let modalFlowMethod = "";
+    let modalPayMethod = "Cash";
 
     function detectCategoryKey(m) {
       const raw = String(m.category || "").toLowerCase().trim();
@@ -1058,7 +1101,7 @@ ${statusLine}`;
         total,
         hppTotal,
         status,
-        paymentMethod: $("posMethod").value,
+        paymentMethod: status === "paid" ? (modalPayMethod || $("posMethod").value || "Cash") : $("posMethod").value,
         source: "kasir",
         createdAt: serverTimestamp(),
         settledAt: status === "paid" ? serverTimestamp() : null
@@ -1087,6 +1130,9 @@ ${statusLine}`;
     $("openOrderModalBtn")?.addEventListener("click", () => {
       modalFlowMethod = "";
       document.querySelectorAll("[data-modal-method]").forEach((x) => x.classList.remove("active"));
+      modalPayMethod = "Cash";
+      document.querySelectorAll("[data-modal-pay-method]").forEach((x) => x.classList.toggle("active", x.dataset.modalPayMethod === "Cash"));
+      if ($("modalPayMethodRow")) $("modalPayMethodRow").style.display = "none";
       if ($("modalMergePicker")) $("modalMergePicker").style.display = "none";
       if ($("modalReceiptStep")) $("modalReceiptStep").style.display = "none";
       if ($("modalFlowBox")) $("modalFlowBox").style.display = "none";
@@ -1143,8 +1189,19 @@ ${statusLine}`;
         b.classList.add("active");
         modalFlowMethod = b.dataset.modalMethod;
         $("modalMergePicker").style.display = modalFlowMethod === "merge_order" ? "block" : "none";
+        if ($("modalPayMethodRow")) {
+          $("modalPayMethodRow").style.display = modalFlowMethod === "direct_pay" ? "flex" : "none";
+        }
         refreshMergeOptions("modalMergeTarget");
         syncFlowVisibility("modal");
+      });
+    });
+
+    document.querySelectorAll("[data-modal-pay-method]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-modal-pay-method]").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        modalPayMethod = b.dataset.modalPayMethod || "Cash";
       });
     });
 
@@ -1154,7 +1211,7 @@ ${statusLine}`;
       const tableVal = ($("modalBuyFromInput")?.value || $("posTable")?.value || "Takeaway").trim();
       const custVal = ($("modalCustomerInput")?.value || $("posCustomer")?.value || "-").trim();
       const methodMap = {
-        direct_pay: { label: "Bayar Langsung", status: "Lunas" },
+        direct_pay: { label: `Bayar Langsung (${modalPayMethod})`, status: "Lunas" },
         create_order: { label: "Tambah Pesanan", status: "Antrean" },
         merge_order: { label: "Gabung Pesanan", status: "Digabung" },
         debt: { label: "Piutang", status: "Piutang" }
@@ -1614,6 +1671,33 @@ Pengeluaran: ${fmtRp(exp)}`;
         body.innerHTML = '<tr><td colspan="6" class="muted">Belum ada pelanggan cocok.</td></tr>';
         return;
       }
+      const previewCard = $("loyaltyCardPreview");
+      const previewTitle = $("loyaltyPreviewTitle");
+      const previewStatus = $("loyaltyPreviewStatus");
+      const previewSlots = $("loyaltyPreviewSlots");
+      const focusCust = filtered[0] || customers[0] || null;
+      if (previewCard && previewTitle && previewStatus && previewSlots) {
+        if (!focusCust) {
+          previewCard.classList.remove("ready");
+          previewTitle.textContent = "Belum ada pelanggan terdaftar";
+          previewStatus.textContent = "Daftar member baru atau scan QR untuk mulai mengumpulkan stempel.";
+          previewSlots.innerHTML = "";
+        } else {
+          const st = Number(focusCust.stamps || 0);
+          const tg = Number(focusCust.targetStamps || TARGET_STAMPS);
+          const rem = Math.max(0, tg - st);
+          const ready = st >= tg || Boolean(focusCust.rewardAvailable);
+          previewCard.classList.toggle("ready", ready);
+          previewTitle.textContent = `${focusCust.name} • ${st}/${tg} Stempel`;
+          previewStatus.textContent = ready
+            ? "Stempel sudah penuh! Waktunya klaim minuman gratis."
+            : `Stempel kurang ${rem} lagi untuk klaim minuman gratis.`;
+          previewSlots.innerHTML = Array.from({ length: tg }, (_, idx) =>
+            `<span class="loyalty-slot ${idx < st ? "on" : ""}">${idx < st ? "☕" : idx + 1}</span>`
+          ).join("");
+        }
+      }
+
       body.innerHTML = filtered.map((c) => {
         const stamps = Number(c.stamps || 0);
         const target = Number(c.targetStamps || TARGET_STAMPS);
