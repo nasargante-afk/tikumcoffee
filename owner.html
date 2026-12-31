@@ -118,7 +118,11 @@
       
       <section id="tab-hpp" class="tab-panel" style="display:none;">
         <div class="card">
-          <h2>Kalkulator HPP</h2>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h2 id="hppFormTitle" style="margin:0;">Kalkulator HPP</h2>
+            <button id="cancelEditHppBtn" type="button" class="ghost" style="display:none;">Batal Edit HPP</button>
+          </div>
+          <div id="hppEditBanner" class="alert-box" style="display:none;"></div>
           <div class="row">
             <select id="recipeIngSelect"></select>
             <input id="recipeQty" type="number" step="any" min="0" placeholder="Takaran (sesuai satuan bahan)" />
@@ -245,6 +249,7 @@
     let attendance = [];
     let editingIngId = null;
     let editingProdId = null;
+    let editingHppProdId = null;
 
     function escOwnerHtml(str) {
       return String(str ?? "")
@@ -463,28 +468,10 @@
           });
         });
         body.querySelectorAll("[data-edit-hpp-prod]").forEach((b) => {
-          b.addEventListener("click", async () => {
+          b.addEventListener("click", () => {
             const item = menuProducts.find((x) => x.id === b.dataset.editHppProd);
             if (!item) return;
-            const currentOverhead = Number(item.overhead || 0);
-            const currentIngHpp = Number(item.ingredientHpp ?? Math.max(0, Number(item.hpp || 0) - currentOverhead));
-            const raw = prompt(
-              `Edit HPP bahan untuk "${item.name}" (saat ini: ${currentIngHpp}, overhead: ${currentOverhead}):`,
-              String(currentIngHpp)
-            );
-            if (raw === null) return;
-            const nextIngHpp = Number(String(raw).replace(/[^\d.]/g, ""));
-            if (!Number.isFinite(nextIngHpp) || nextIngHpp < 0) {
-              alert("Nilai HPP tidak valid.");
-              return;
-            }
-            const nextTotalHpp = nextIngHpp + currentOverhead;
-            await updateDoc(doc(db, "menu", item.id), {
-              ingredientHpp: nextIngHpp,
-              hpp: nextTotalHpp,
-              updatedAt: serverTimestamp()
-            });
-            if ($("prodMsg")) $("prodMsg").textContent = `HPP produk "${item.name}" diperbarui menjadi ${fmtRp(nextTotalHpp)}.`;
+            loadProductIntoHppCalculator(item);
           });
         });
         body.querySelectorAll("[data-toggle]").forEach((b) => {
@@ -639,15 +626,77 @@
     $("hppOverhead")?.addEventListener("input", renderRecipe);
     $("prodPriceFromHpp")?.addEventListener("input", renderRecipe);
 
+    function switchToTab(tabName) {
+      document.querySelectorAll(".nav button[data-tab]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.style.display = p.id === "tab-" + tabName ? "block" : "none";
+      });
+    }
+
+    function loadProductIntoHppCalculator(item) {
+      editingHppProdId = item.id;
+      recipeItems = Array.isArray(item.recipe)
+        ? item.recipe.map((r) => ({
+            id: r.id || "",
+            name: r.name || "Bahan",
+            unit: r.unit || "unit",
+            unitCost: Number(r.unitCost || 0),
+            qty: Number(r.qty || 0)
+          }))
+        : [];
+      if ($("hppOverhead")) $("hppOverhead").value = item.overhead ?? 0;
+      if ($("prodNameFromHpp")) $("prodNameFromHpp").value = item.name || "";
+      if ($("prodCatFromHpp")) $("prodCatFromHpp").value = item.category || "";
+      if ($("prodPriceFromHpp")) $("prodPriceFromHpp").value = item.price ?? 0;
+      if ($("prodPhotoFromHpp")) $("prodPhotoFromHpp").value = item.photoUrl || "";
+      if ($("prodPhotoFileFromHpp")) $("prodPhotoFileFromHpp").value = "";
+
+      if ($("hppFormTitle")) $("hppFormTitle").textContent = `Edit HPP Produk — ${item.name}`;
+      if ($("cancelEditHppBtn")) $("cancelEditHppBtn").style.display = "inline-block";
+      if ($("saveProductFromHppBtn")) $("saveProductFromHppBtn").textContent = "Simpan Perubahan HPP";
+      if ($("hppEditBanner")) {
+        $("hppEditBanner").style.display = "block";
+        $("hppEditBanner").textContent = `Sedang mengedit HPP untuk "${item.name}". Ubah takaran bahan/overhead lalu klik "Simpan Perubahan HPP" tanpa menghapus produk.`;
+      }
+      switchToTab("hpp");
+      renderRecipe();
+    }
+
+    function resetHppCalculator() {
+      editingHppProdId = null;
+      recipeItems = [];
+      $("prodNameFromHpp").value = $("prodCatFromHpp").value = $("prodPriceFromHpp").value = "";
+      if ($("prodPhotoFromHpp")) $("prodPhotoFromHpp").value = "";
+      if ($("prodPhotoFileFromHpp")) $("prodPhotoFileFromHpp").value = "";
+      if ($("hppOverhead")) $("hppOverhead").value = "";
+      if ($("hppFormTitle")) $("hppFormTitle").textContent = "Kalkulator HPP";
+      if ($("cancelEditHppBtn")) $("cancelEditHppBtn").style.display = "none";
+      if ($("saveProductFromHppBtn")) $("saveProductFromHppBtn").textContent = "Simpan ke Produk";
+      if ($("hppEditBanner")) {
+        $("hppEditBanner").style.display = "none";
+        $("hppEditBanner").textContent = "";
+      }
+      renderRecipe();
+    }
+
+    $("cancelEditHppBtn")?.addEventListener("click", resetHppCalculator);
+
     $("saveProductFromHppBtn").addEventListener("click", async () => {
       const name = $("prodNameFromHpp").value.trim();
       const category = $("prodCatFromHpp").value.trim() || "Umum";
       const price = Number($("prodPriceFromHpp").value || 0);
       const { ingHpp, overhead, totalHpp } = renderRecipe();
+      const existingItem = editingHppProdId ? menuProducts.find((x) => x.id === editingHppProdId) : null;
       const file = $("prodPhotoFileFromHpp")?.files?.[0];
-      const photoUrl = file ? await fileToCompressedDataUrl(file) : ($("prodPhotoFromHpp")?.value || "").trim();
+      const typedPhoto = ($("prodPhotoFromHpp")?.value || "").trim();
+      const photoUrl = file
+        ? await fileToCompressedDataUrl(file)
+        : (typedPhoto || (editingHppProdId ? (existingItem?.photoUrl || "") : ""));
       if (!name || price <= 0) return;
-      await addDoc(collection(db, "menu"), {
+
+      const payload = {
         name,
         category,
         price,
@@ -655,17 +704,27 @@
         overhead,
         hpp: totalHpp,
         photoUrl,
-        active: true,
-        recipe: recipeItems,
-        createdAt: serverTimestamp()
-      });
-      $("prodNameFromHpp").value = $("prodCatFromHpp").value = $("prodPriceFromHpp").value = "";
-      if ($("prodPhotoFromHpp")) $("prodPhotoFromHpp").value = "";
-      if ($("prodPhotoFileFromHpp")) $("prodPhotoFileFromHpp").value = "";
-      if ($("hppOverhead")) $("hppOverhead").value = "";
-      recipeItems = [];
-      renderRecipe();
-      alert("Produk tersimpan ke menu.");
+        recipe: recipeItems
+      };
+
+      if (editingHppProdId) {
+        await updateDoc(doc(db, "menu", editingHppProdId), {
+          ...payload,
+          updatedAt: serverTimestamp()
+        });
+        if ($("prodMsg")) $("prodMsg").textContent = `HPP produk "${name}" diperbarui menjadi ${fmtRp(totalHpp)}.`;
+        resetHppCalculator();
+        switchToTab("products");
+        alert("Perubahan HPP produk tersimpan.");
+      } else {
+        await addDoc(collection(db, "menu"), {
+          ...payload,
+          active: true,
+          createdAt: serverTimestamp()
+        });
+        resetHppCalculator();
+        alert("Produk tersimpan ke menu.");
+      }
     });
 
     function resetProdForm() {
